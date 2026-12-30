@@ -28,13 +28,14 @@ WEB = "http:" + "//"
 def test_requirements_need_a_test_or_a_written_check(project: Project) -> None:
     good = project.check("requirements")
     assert good.code == 0, good.out
-    unproved = ["Test", "", "Manual", "Manual: todo", "Trust me"]
+    both = "Test for the page. Manual for the charts: open the page and see both"
+    unproved = ["Test", "", "Manual", "Manual: todo", "Trust me", both]
     rows = "".join(f"| M9-R{n} | New thing | {proof} |\n" for n, proof in enumerate(unproved, 3))
     proved = "| M9-R20 | New thing | Manual: open the page and see both charts |\n"
     project.write("milestones/M9.md", MILESTONE + rows + proved)
     result = project.check("requirements")
     assert result.code != 0
-    assert set(re.findall(r"M9-R\d+", result.out)) == {f"M9-R{n}" for n in range(3, 8)}
+    assert set(re.findall(r"M9-R\d+", result.out)) == {f"M9-R{n}" for n in range(3, 9)}
 
 
 @pytest.mark.requirement("M0-R5")
@@ -163,6 +164,21 @@ def test_no_folder_is_exempt_from_the_secret_scan(project: Project) -> None:
     result = project.check("secrets")
     out = result.out.replace("\\", "/")
     assert result.code != 0 and [f for f in folders if f"{f}/found.txt" not in out] == []
+
+
+@pytest.mark.requirement("M0-R8")
+def test_github_finds_secrets_that_are_already_committed(project: Project) -> None:
+    project.write("notes.md", "clean\n")
+    project.save("clean")
+    clean = project.check("secrets", ci=True)
+    assert clean.code == 0, clean.out
+    project.write("notes.md", FAKE_KEYS["github"])
+    project.save("oops")
+    assert project.check("secrets", ci=True).code != 0
+    assert project.check("secrets").code != 0, "nothing is staged, but the file still holds the key"
+    project.write("notes.md", "clean again\n")
+    project.save("removed")
+    assert project.check("secrets", ci=True).code != 0, "it is still in the branch's history"
 
 
 @pytest.mark.requirement("M0-R8")
@@ -356,12 +372,13 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
     for kind in kinds:
         for n, address in enumerate([*(WEB + x for x in bad), "HTTP:" + "//api.example.com"]):
             project.write(f"app/bad{n}.{kind}", f'U: "{address}"\n')
+    project.write("app/variable.py", f'URL = f"{WEB}{{host}}/v1"\n')
     project.write(".githooks/no-extension", f"#!/bin/sh\ncurl {WEB}api.example.com\n")
     project.write("app/mixed.yaml", f"urls: {WEB}localhost:1 {WEB}api.example.com\n")
     project.write("app/Dockerfile", f"RUN curl {WEB}api.example.com\n")
     result = project.check("addresses")
     assert re.search(r"app.Dockerfile", result.out) and "mixed.yaml" in result.out
-    assert "no-extension" in result.out
+    assert "no-extension" in result.out and "variable.py" in result.out
     assert result.code != 0 and "good." not in result.out
     assert {f"bad{n}.{k}" for n in range(7) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
 
