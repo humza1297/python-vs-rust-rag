@@ -41,6 +41,12 @@ def test_requirements_need_a_test_or_a_written_check(project: Project) -> None:
 def test_a_mention_is_not_a_test(project: Project) -> None:
     project.write("tests/test_example.py", '"""Covers M9-R1."""\n\n# requirement("M9-R1")\nX = "M9-R1"\n')
     assert project.check("requirements").code != 0
+    never_run = TEST_FILE.replace("def test_adding", "def adding")
+    project.write("tests/test_example.py", never_run)
+    assert project.check("requirements").code != 0, "pytest does not run this function"
+    (project.path / "tests" / "test_example.py").unlink()
+    project.write("tests/example.py", TEST_FILE)
+    assert project.check("requirements").code != 0, "pytest does not read this file"
 
 
 @pytest.mark.requirement("M0-R5")
@@ -203,6 +209,8 @@ def test_the_staged_version_is_what_gets_checked(project: Project) -> None:
 
 
 PLAIN_KEYS = [
+    'from pathlib import Path\nK = Path("hf_token.txt").read_text()',
+    'API_KEY = open("key.txt").read()',
     'from os import environ\nK = environ["HF_TOKEN"]',
     'import os\nK = os.getenv("OPENAI_API_KEY")',
     'import os\nK = os.environ["HF_TOKEN"]',
@@ -215,6 +223,7 @@ PLAIN_KEYS = [
 @pytest.mark.requirement("M0-R9")
 def test_reading_keys_any_other_way_fails(project: Project) -> None:
     good = 'import os\nfrom tools.keystore import get_key\nK = get_key("HF")\nP = os.getenv("PORT")\n'
+    good += 'T = open("corpus.txt").read()\n'
     project.write("app/good.py", good)
     passed = project.check("keys")
     assert passed.code == 0, passed.out
@@ -413,6 +422,12 @@ def test_good_rust_passes_and_no_rust_is_fine(project: Project) -> None:
     project.write("crate/src/lib.rs", GOOD_RUST)
     result = project.check("rust")
     assert result.code == 0, result.out
+    loose = project.write("loose/x.rs", GOOD_RUST)
+    assert project.check("rust").code != 0, "a loose file beside a good crate"
+    loose.unlink()
+    project.write("other/Cargo.toml", CARGO)
+    project.write("other/src/lib.rs", BAD_RUST["lint"])
+    assert project.check("rust").code != 0, "a second crate"
 
 
 @pytest.mark.requirement("M0-R14")
