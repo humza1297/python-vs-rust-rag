@@ -22,6 +22,7 @@ def parts(path: str) -> tuple[dict[str, str], str]:
         ("code-reviewer", ("security", "logic", "personal data")),
         ("goal-drift-reviewer", ("decisions.md", "claude.md", "milestone", "implicit")),
         ("tester", ("temporary copy", "edge case")),
+        ("finding-judge", ("this project", "drop")),
     ],
 )
 def test_each_reviewer_is_its_own_agent(name: str, topics: tuple[str, ...]) -> None:
@@ -31,6 +32,7 @@ def test_each_reviewer_is_its_own_agent(name: str, topics: tuple[str, ...]) -> N
     assert tools and not tools & {"Edit", "Write", "NotebookEdit", "Agent"}, "reviewers only report"
     text = body.lower()
     assert all(topic in text for topic in topics)
+    assert "what this project handles" in text or name == "goal-drift-reviewer"
     assert "verdict: " + ("aligned" if name == "goal-drift-reviewer" else "pass") in text
 
 
@@ -39,7 +41,10 @@ def test_each_reviewer_is_its_own_agent(name: str, topics: tuple[str, ...]) -> N
     ("name", "mentions"),
     [
         ("milestone-start", ("align-questions", "in-your-own-words", "test-reviewer", "accept milestone")),
-        ("checkpoint-review", ("code-reviewer", "goal-drift-reviewer", "tester", "parallel")),
+        (
+            "checkpoint-review",
+            ("code-reviewer", "goal-drift-reviewer", "tester", "finding-judge", "parallel"),
+        ),
     ],
 )
 def test_project_skills_cover_their_steps(name: str, mentions: tuple[str, ...]) -> None:

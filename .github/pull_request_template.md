@@ -11,6 +11,7 @@
 |---|---|---|
 | Code | | |
 | Goal drift | | |
+| Tester | | |
 
 ## Decisions added
 <!-- IDs from decisions.md -->

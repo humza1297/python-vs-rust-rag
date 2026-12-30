@@ -5,6 +5,16 @@ Measure what changes in **speed, accuracy and security** when the slow parts of 
 
 **The comparison must be fair:** same data, settings, models and API for both versions. Only the backend behind `src/rag_sandbox/backends/base.py` changes.
 
+## What this project handles
+Every check and review must fit this list. A risk that cannot occur here is not worth a test, a check or a finding.
+
+| Here | Not here |
+|---|---|
+| Public datasets such as SciFact, and documents we make up | Customer, medical, financial or government records |
+| The user's own details: name, email, GitHub username, home folder path | Other people's phone, card, bank or ID numbers |
+| API keys for models and Google Colab | Payments, logins or user accounts |
+| Python, Rust, Docker and settings files, on one Windows laptop and GitHub | A public service or a production system |
+
 ## Milestones
 | ID | Milestone | Done when |
 |---|---|---|
@@ -33,6 +43,8 @@ Measure what changes in **speed, accuracy and security** when the slow parts of 
 A checkpoint is a piece of work that can be verified by running it.
 - After each one, run the `checkpoint-review` skill before starting the next.
 - Run it again before opening a milestone PR.
+- `finding-judge` checks every finding against "What this project handles" before anything is fixed.
+- One full review, then one check of the fixes. If something important is still open after that, ask the user instead of starting another round.
 
 ## Decisions
 - Record every decision in `decisions.md` when it is made, whether the user or Claude made it.
