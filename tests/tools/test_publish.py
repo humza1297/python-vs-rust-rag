@@ -19,6 +19,11 @@ PERSONAL = {
 }
 # The same kinds, written the other ways people write them.
 VARIANTS = [
+    "+1415" + "5552671",
+    "+4420" + "79460958",
+    "3782 822463" + " 10005",
+    "3782822" + "46310005",
+    "C:\\\\Us" + "ers\\\\josmith\\\\notes",
     "(415)" + " 555-2671",
     "415-555" + "-2671",
     "415.555" + ".2671",

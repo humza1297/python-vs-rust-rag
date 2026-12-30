@@ -324,9 +324,10 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
     for kind in kinds:
         for n, address in enumerate([*(WEB + x for x in bad), "HTTP:" + "//api.example.com"]):
             project.write(f"app/bad{n}.{kind}", f'U: "{address}"\n')
+    project.write("app/mixed.yaml", f"urls: {WEB}localhost:1 {WEB}api.example.com\n")
     project.write("app/Dockerfile", f"RUN curl {WEB}api.example.com\n")
     result = project.check("addresses")
-    assert re.search(r"app.Dockerfile", result.out)
+    assert re.search(r"app.Dockerfile", result.out) and "mixed.yaml" in result.out
     assert result.code != 0 and "good." not in result.out
     assert {f"bad{n}.{k}" for n in range(7) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
 

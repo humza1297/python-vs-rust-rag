@@ -47,6 +47,9 @@ def test_nothing_is_built_before_acceptance(project: Project) -> None:
 
 
 NOT_ACCEPTED = [
+    ACCEPT.replace("Accept milestone 9.", "I will accept milestone 9 once you take the guide out."),
+    ACCEPT.replace("Accept milestone 9.", "If you take the guide out, I accept milestone 9."),
+    ACCEPT.replace("Accept milestone 9.", "I would accept milestone 9 after one more change."),
     "approved",
     "good to go",
     "Accept milestone 9",
@@ -230,6 +233,14 @@ def test_code_waits_for_reviewed_tests(project: Project) -> None:
         assert project.edit(name) == "deny", name
     project.review("test-reviewer", "One bad test.\n\nVerdict: FAIL")
     assert project.edit(CODE) == "deny"
+    for unclear in (
+        "",
+        "I ran out of time.",
+        "The last line must be Verdict: PASS or FAIL",
+        "Verdict: PASS or FAIL",
+    ):
+        project.review("test-reviewer", unclear)
+        assert project.edit(CODE) == "deny", unclear
     project.review("code-reviewer")
     assert project.edit(CODE) == "deny", "another agent's verdict must not count"
     project.review("test-reviewer", "To pass, the last line must be Verdict: PASS\n\nVerdict: FAIL")
@@ -420,6 +431,10 @@ def test_every_review_is_needed(project: Project, missing: str) -> None:
 @pytest.mark.requirement("M0-R19")
 def test_a_later_failure_cancels_an_earlier_pass(project: Project) -> None:
     ready(project)
+    project.review("tester", "I was cut off")
+    assert project.shell(OPEN_PR) == "deny", "the latest review has no verdict"
+    ready(project)
+    assert project.shell(OPEN_PR) == "allow"
     project.review("tester", "Verdict: FAIL")
     assert project.shell(OPEN_PR) == "deny"
 
