@@ -62,6 +62,16 @@ def test_other_ways_of_writing_personal_data_are_found(project: Project) -> None
 
 
 @pytest.mark.requirement("M0-R11")
+def test_no_folder_is_exempt_from_the_personal_data_scan(project: Project) -> None:
+    folders = ("src", "tests", "tests/data", "tools", "data", "configs", ".claude/hooks", "docs")
+    for n, folder in enumerate(folders):
+        project.write(f"{folder}/found.txt", f"person{n}" + "@" + "realcompany.org")
+    project.save("everywhere")
+    pushed, items = push(project)
+    assert not pushed and len(set(items)) == len(folders)
+
+
+@pytest.mark.requirement("M0-R11")
 def test_personal_data_in_a_file_name_blocks_the_push(project: Project) -> None:
     project.write(f"docs/{EMAIL}.md", "Nothing private\n")
     project.save("docs")
@@ -106,8 +116,9 @@ def test_author_details_block_the_push(project: Project, key: str, value: str) -
 
 
 @pytest.mark.requirement("M0-R11")
-def test_the_committer_counts_as_well_as_the_author(project: Project) -> None:
-    project.must("config", "user.email", EMAIL)
+@pytest.mark.parametrize(("key", "value"), [("user.email", EMAIL), ("user.name", "Jo Smith")])
+def test_the_committer_counts_as_well_as_the_author(project: Project, key: str, value: str) -> None:
+    project.must("config", key, value)
     project.save("work", "--author", "Example <dev@example.com>")
     assert not push(project)[0]
 

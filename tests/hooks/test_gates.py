@@ -482,6 +482,18 @@ def test_a_pr_cannot_be_opened_for_another_branch(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R19")
+def test_what_github_has_must_be_what_was_reviewed(project: Project) -> None:
+    project.save("work in progress")
+    project.must("push", "-q", "origin", "HEAD")
+    project.save("reviewed fix that is not pushed yet")
+    ready(project)
+    for command in (OPEN_PR, f"{OPEN_PR} --head feat/m9-example"):
+        assert project.shell(command) == "deny", command
+    project.must("push", "-q", "origin", "HEAD")
+    assert project.shell(f"{OPEN_PR} --head feat/m9-example") == "allow"
+
+
+@pytest.mark.requirement("M0-R19")
 def test_an_open_pr_only_receives_reviewed_commits(project: Project) -> None:
     project.write("notes.md", "first\n")
     project.save("first")

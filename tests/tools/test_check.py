@@ -155,6 +155,17 @@ def test_a_secret_cannot_be_approved(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R8")
+def test_no_folder_is_exempt_from_the_secret_scan(project: Project) -> None:
+    folders = ("src", "tests", "tests/data", "tools", "data", "configs", ".claude/hooks", "docs")
+    for folder in folders:
+        project.write(f"{folder}/found.txt", FAKE_KEYS["github"])
+    project.must("add", "-A")
+    result = project.check("secrets")
+    out = result.out.replace("\\", "/")
+    assert result.code != 0 and [f for f in folders if f"{f}/found.txt" not in out] == []
+
+
+@pytest.mark.requirement("M0-R8")
 def test_marking_a_secret_as_allowed_does_not_help(project: Project) -> None:
     line = f"key = '{FAKE_KEYS['github']}'"
     assert project.commit("notes.md", f"{line}  # gitleaks:allow\n").code != 0
@@ -374,6 +385,7 @@ def test_new_code_is_checked_wherever_it_is(project: Project) -> None:
         "app/main.py",
         "src/new.py",
         "src/rag_sandbox/new.py",
+        ".claude/hooks/new.py",
         "scripts/new.py",
         "tests/test_new.py",
     ):
