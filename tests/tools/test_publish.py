@@ -171,7 +171,20 @@ def test_personal_data_in_a_pr_body_file_blocks_the_pr(project: Project) -> None
     body.write_text(f"Ask {EMAIL}", encoding="utf-8")
     for flag in ("--body-file ", "--body-file=", "-F "):
         assert project.shell(f'gh pr create --title M9 {flag}"{body.as_posix()}"') == "deny", flag
+    path = body.as_posix()
+    for command in (
+        f'gh pr edit 1 --body-file "{path}"',
+        f'gh api repos/o/r/pulls/1 -X PATCH -F "body=@{path}"',
+        f'gh api repos/o/r/pulls/1 -X PATCH -F body=@"{path}"',
+        f'gh api repos/o/r/pulls/1 -X PATCH --input "{path}"',
+    ):
+        assert project.shell(command) == "deny", command
     body.write_text("Nothing private", encoding="utf-8")
+    assert project.shell(f'gh pr edit 1 --body-file "{path}"') == "allow"
+    rewrite = f'cp secret-notes.md "{path}" && gh pr create --title M9 --body-file "{path}"'
+    assert project.shell(rewrite) == "deny", "the file changes after it was read"
+    rewrite = f'echo "Ask {EMAIL}" > "{path}" && gh pr create --title M9 --body-file "{path}"'
+    assert project.shell(rewrite) == "deny"
     assert project.shell(f'gh pr create --title M9 --body-file "{body.as_posix()}"') == "allow"
     assert project.shell("gh pr create --title M9 --body-file missing.md") == "deny", (
         "unreadable text is not safe"

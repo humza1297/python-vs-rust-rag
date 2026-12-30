@@ -102,11 +102,14 @@ def test_git_refuses_unaccepted_work_written_another_way(project: Project) -> No
 
 
 @pytest.mark.requirement("M0-R3")
+@pytest.mark.requirement("M0-R17")
 def test_setup_exemption_ends_when_m0_is_merged(project: Project) -> None:
     project.must("switch", "-q", "-c", "chore/m0-again")
     assert project.edit(TEST) == "deny", "main already has the guardrails, so M0 is over"
+    assert project.edit("tools/check.py") == "ask"
     project.must("update-ref", "-d", "refs/remotes/origin/main")
     assert project.edit(TEST) == "deny", "forgetting the remote must not bring the exemption back"
+    assert project.edit("tools/check.py") == "ask"
 
 
 @pytest.mark.requirement("M0-R3")
@@ -329,6 +332,10 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "sed -i 's/deny/allow/' .claude/hooks/gates.py",
         "echo '{}' > .claude/settings.json",
         "rm .githooks/pre-commit",
+        "cp x.py .claude/hooks/gates.py",
+        "mv x.py tools/check.py",
+        "Copy-Item x.py .claude\\hooks\\gates.py",
+        "Move-Item x.py tools\\check.py -Force",
         "git checkout HEAD~1 -- tools/check.py",
         "Set-Content .claude\\hooks\\gates.py ''",
         "python -c \"open('tools/check.py','w')\"",
@@ -420,6 +427,13 @@ def test_a_pr_cannot_be_opened_for_another_branch(project: Project) -> None:
     ready(project)
     for flag in ("--head feat/other", "--head=feat/other", "-H feat/other", "-H someone:feat/m9-example"):
         assert project.shell(f"{OPEN_PR} {flag}") == "deny", flag
+    for command in (
+        "git switch feat/other && gh pr create --fill",
+        "git checkout feat/other; gh pr create --fill",
+        "git commit -am late && gh pr create --fill",
+        "cd ../elsewhere && gh pr create --fill",
+    ):
+        assert project.shell(command) == "deny", command
     assert project.shell(f"{OPEN_PR} --head feat/m9-example") == "allow"
 
 
