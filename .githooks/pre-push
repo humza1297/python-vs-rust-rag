@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse pushes that change or delete main. Creating main on an empty remote is allowed.
+while read -r _local_ref _local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      case "$remote_sha" in
+        *[!0]*)
+          echo "BLOCKED: nothing is pushed to main directly. Push a branch and open a pull request." >&2
+          exit 1 ;;
+      esac ;;
+  esac
+done
+exit 0
