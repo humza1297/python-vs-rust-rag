@@ -76,9 +76,12 @@ class Project:
     path: Path
     remote: Path
 
-    def run(self, *args: str, stdin: str = "") -> Result:
+    def run(self, *args: str, stdin: str = "", hide_tools: bool = False) -> Result:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GITHUB_"))}
         env["CLAUDE_PROJECT_DIR"] = str(self.path)
+        if hide_tools:  # Keep only git, as on a machine where nothing else is installed.
+            env["PATH"] = str(Path(shutil.which("git") or "").parent)
+            env.pop("LOCALAPPDATA", None)
         done = subprocess.run(
             args, cwd=self.path, env=env, input=stdin, capture_output=True, text=True, encoding="utf-8"
         )
@@ -159,9 +162,10 @@ class Project:
         )
         assert stop.code == 0, stop.out
 
-    def check(self, *names: str, ci: bool = False) -> Result:
+    def check(self, *names: str, ci: bool = False, hide_tools: bool = False) -> Result:
         extra = ["--ci"] if ci else []
-        result = self.run(sys.executable, "tools/check.py", "--only", ",".join(names), *extra)
+        command = [sys.executable, "tools/check.py", "--only", ",".join(names), *extra]
+        result = self.run(*command, hide_tools=hide_tools)
         # A crash or a missing command must not look like a check that found a problem.
         assert result.code in (0, 1), f"the check itself broke: {result.out}"
         assert (result.code == 1) == any(f"FAILED {name}" in result.out for name in names), result.out

@@ -21,6 +21,13 @@ BLOCKED_ANYWHERE = [
     "git config --unset core.hooksPath",
     "git branch -f main HEAD",
     "git update-ref refs/heads/main HEAD",
+    "git branch -M feat/x main",
+    "git branch -D main",
+    "git switch -C main feat/x",
+    "git checkout -B main feat/x",
+    "git update-ref -d refs/remotes/origin/main",
+    "git branch -dr origin/main",
+    "git remote remove origin",
 ]
 ALLOWED_ANYWHERE = [
     "git config core.hooksPath .githooks",
@@ -39,11 +46,20 @@ BLOCKED_ON_MAIN = [
     "git cherry-pick abc",
     "git revert abc",
     "git -C . commit -m x",
+    "git merge --ff-only feat/x",
+    "git merge --ff-only feat/x origin/main",
+    "git pull origin feat/x",
+    "git pull . feat/x",
+    "git reset --hard feat/x",
+    "git rebase feat/x",
 ]
 ALLOWED_ON_MAIN = [
     "git switch -c b && git commit -m x",
     "git merge --ff-only origin/main",
     "git pull",
+    "git pull --ff-only origin main",
+    "git reset --hard",
+    "git reset --hard origin/main",
     "git merge-base a b",
 ]
 
@@ -79,6 +95,41 @@ def test_git_itself_refuses_commits_and_merges_on_main(project: Project) -> None
     assert project.must("rev-parse", "main") == before
 
 
+def test_git_itself_refuses_every_other_way_to_move_main(project: Project) -> None:
+    project.write("notes.md", "work\n")
+    project.save("work on a branch")
+    before = project.must("rev-parse", "main")
+    for command in (
+        "branch -f main feat/m9-example",
+        "update-ref refs/heads/main feat/m9-example",
+        "branch -M feat/m9-example main",
+        "branch -D main",
+        "fetch . feat/m9-example:main",
+    ):
+        assert project.git(*command.split()).code != 0, command
+        assert project.must("rev-parse", "main") == before, command
+    project.must("switch", "-q", "main")
+    for command in (
+        "merge --ff-only feat/m9-example",
+        "reset --hard feat/m9-example",
+        "rebase feat/m9-example",
+    ):
+        assert project.git(*command.split()).code != 0, command
+        assert project.must("rev-parse", "main") == before, command
+        project.git("rebase", "--abort")
+
+
+def test_main_can_follow_a_merged_pull_request(project: Project) -> None:
+    project.write("notes.md", "merged on GitHub\n")
+    project.save("merged pull request")
+    merged = project.must("rev-parse", "HEAD")
+    project.must("-c", f"core.hooksPath={project.remote}", "push", "-q", "origin", "HEAD:main")
+    project.must("switch", "-q", "main")
+    pull = project.git("pull", "-q", "--ff-only", "origin", "main")
+    assert pull.code == 0, pull.out
+    assert project.must("rev-parse", "main") == merged
+
+
 def test_git_itself_refuses_changing_or_deleting_remote_main(project: Project) -> None:
     project.write("notes.md", "work\n")
     project.save("work on a branch")
@@ -93,7 +144,8 @@ def test_first_push_that_creates_main_is_allowed(project: Project) -> None:
     empty = project.remote.with_name("empty.git")
     project.must("init", "-q", "--bare", str(empty))
     result = project.git("push", str(empty), "main")
-    assert "BLOCKED: nothing is pushed to main" not in result.out
+    assert result.code == 0, result.out
+    assert "refs/heads/main" in project.must("ls-remote", str(empty))
 
 
 def test_hook_is_switched_on() -> None:

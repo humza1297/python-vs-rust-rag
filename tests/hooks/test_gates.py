@@ -92,6 +92,67 @@ def test_git_refuses_unaccepted_work_written_another_way(project: Project) -> No
 def test_setup_exemption_ends_when_m0_is_merged(project: Project) -> None:
     project.must("switch", "-q", "-c", "chore/m0-again")
     assert project.edit(TEST) == "deny", "main already has the guardrails, so M0 is over"
+    project.must("update-ref", "-d", "refs/remotes/origin/main")
+    assert project.edit(TEST) == "deny", "forgetting the remote must not bring the exemption back"
+
+
+@pytest.mark.requirement("M0-R3")
+def test_acceptance_covers_the_requirements_the_user_read(project: Project) -> None:
+    project.say(ACCEPT)
+    project.write("milestones/M9.md", MILESTONE.replace("Accepted", "Accepted 2026-01-01"))
+    assert project.edit(TEST) == "allow", "a new status line changes nothing the user agreed to"
+    for changed in (
+        MILESTONE.replace("Adding works", "Adding and subtracting work"),
+        MILESTONE + "| M9-R3 | One more thing | Test |\n",
+        MILESTONE.replace(
+            "| M9-R2 | The guide is clear | Manual: a new reader follows it without help |\n", ""
+        ),
+        MILESTONE + "\n## Not included\n- The guide\n",
+    ):
+        project.write("milestones/M9.md", changed)
+        assert project.edit(TEST) == "deny", changed
+        assert project.shell("git status") == "allow"
+    project.say(ACCEPT)
+    assert project.edit(TEST) == "allow"
+
+
+@pytest.mark.requirement("M0-R3")
+def test_a_milestone_without_requirements_cannot_be_accepted(project: Project) -> None:
+    text = (project.path / "milestones" / "M9.md").read_text(encoding="utf-8")
+    (project.path / "milestones" / "M9.md").unlink()
+    project.say(ACCEPT)
+    assert project.edit(TEST) == "deny"
+    project.write("milestones/M9.md", text)
+    assert project.edit(TEST) == "deny"
+
+
+@pytest.mark.requirement("M0-R3")
+@pytest.mark.requirement("M0-R4")
+@pytest.mark.requirement("M0-R6")
+def test_notebooks_are_gated_like_other_files(project: Project) -> None:
+    def notebook(name: str) -> str:
+        return project.tool(
+            "gates.py", "NotebookEdit", notebook_path=str(project.path / name), new_source="x"
+        )
+
+    assert notebook("app/a.ipynb") == "deny"
+    project.say(ACCEPT)
+    assert notebook("tests/a.ipynb") == "allow"
+    assert notebook("app/a.ipynb") == "deny"
+    assert notebook(".git/approvals/a.ipynb") == "deny"
+
+
+@pytest.mark.requirement("M0-R1")
+@pytest.mark.requirement("M0-R8")
+@pytest.mark.requirement("M0-R11")
+@pytest.mark.requirement("M0-R13")
+def test_git_commands_wait_until_the_git_hooks_are_on(project: Project) -> None:
+    for command in ("git commit -m x", "git push origin HEAD"):
+        assert project.shell(command) == "allow", command
+        project.must("config", "--unset", "core.hooksPath")
+        assert project.shell(command) == "deny", command
+        assert project.shell("git config core.hooksPath .githooks") == "allow"
+        project.must("config", "core.hooksPath", ".githooks")
 
 
 # --- M0-R4: approval records -----------------------------------------------------------------
@@ -210,9 +271,11 @@ GUARDS = (
     ".claude/skills/checkpoint-review/SKILL.md",
     ".githooks/pre-commit",
     ".gitleaks.toml",
+    ".gitleaksignore",
     ".github/workflows/checks.yml",
     "tools/check.py",
     "tools/guard/approvals.py",
+    "tests/conftest.py",
     "pyproject.toml",
 )
 
@@ -247,7 +310,10 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
 
 @pytest.mark.requirement("M0-R17")
 def test_guardrails_can_be_built_before_m0_is_merged(project: Project) -> None:
-    project.must("update-ref", "-d", "refs/remotes/origin/main")
+    empty_tree = project.run("git", "mktree").out.strip()
+    bare_main = project.must("commit-tree", empty_tree, "-m", "main before the guardrails")
+    for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+        project.must("-c", f"core.hooksPath={project.remote}", "update-ref", ref, bare_main)
     project.must("switch", "-q", "-c", "chore/m0-setup")
     assert project.edit("tools/check.py") == "allow"
 
@@ -297,11 +363,37 @@ def test_reviews_count_only_for_that_exact_commit(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R19")
-def test_commit_made_during_a_review_is_not_covered(project: Project) -> None:
-    for agent in REVIEWERS:
+@pytest.mark.parametrize("during", REVIEWERS)
+def test_commit_made_during_a_review_is_not_covered(project: Project, during: str) -> None:
+    for agent in sorted(REVIEWERS, key=lambda name: name != during):
         reply = "Verdict: ALIGNED" if agent == "goal-drift-reviewer" else "Verdict: PASS"
-        project.review(agent, reply, between=lambda: project.save("sneaked in"))
+        change = (lambda: project.save("sneaked in")) if agent == during else None
+        project.review(agent, reply, between=change)
     assert project.shell(OPEN_PR) == "deny"
+
+
+@pytest.mark.requirement("M0-R19")
+def test_a_pr_cannot_be_opened_for_another_branch(project: Project) -> None:
+    ready(project)
+    for flag in ("--head feat/other", "--head=feat/other", "-H feat/other", "-H someone:feat/m9-example"):
+        assert project.shell(f"{OPEN_PR} {flag}") == "deny", flag
+    assert project.shell(f"{OPEN_PR} --head feat/m9-example") == "allow"
+
+
+@pytest.mark.requirement("M0-R19")
+def test_an_open_pr_only_receives_reviewed_commits(project: Project) -> None:
+    project.write("notes.md", "first\n")
+    project.save("first")
+    first = project.git("push", "origin", "HEAD")
+    assert first.code == 0, f"before a PR exists, work in progress may be pushed: {first.out}"
+    ready(project)
+    assert project.shell(OPEN_PR) == "allow"
+    project.write("notes.md", "second\n")
+    project.save("second")
+    assert project.git("push", "origin", "HEAD").code != 0
+    ready(project)
+    reviewed = project.git("push", "origin", "HEAD")
+    assert reviewed.code == 0, reviewed.out
 
 
 @pytest.mark.requirement("M0-R19")
@@ -333,9 +425,29 @@ def test_pr_is_blocked_while_tests_are_expected_to_fail(project: Project) -> Non
 
 @pytest.mark.requirement("M0-R7")
 def test_expected_failures_cannot_hide_in_the_tests(project: Project) -> None:
-    for marker in ("@pytest.mark.xfail", "@pytest.mark.skip", "@pytest.mark.xfail(strict=True)"):
-        project.write(TEST, TEST_FILE.replace("@pytest.mark.req", f"{marker}\n@pytest.mark.req"))
-        assert project.check("pending", ci=True).code != 0, marker
+    def with_marker(marker: str) -> str:
+        return TEST_FILE.replace("@pytest.mark.req", f"{marker}\n@pytest.mark.req")
+
+    genuine = "import sys\n" + with_marker(
+        '@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")'
+    )
+    project.write(TEST, genuine)
+    result = project.check("pending", ci=True)
+    assert result.code == 0, result.out
+    hiding = [
+        with_marker("@pytest.mark.xfail"),
+        with_marker("@pytest.mark.xfail(strict=True)"),
+        with_marker("@pytest.mark.skip"),
+        with_marker('@pytest.mark.skipif(True, reason="later")'),
+        with_marker('@pytest.mark.parametrize("x", [pytest.param(1, marks=pytest.mark.xfail)])'),
+        TEST_FILE + "\n\npytestmark = pytest.mark.xfail\n",
+        TEST_FILE.replace("    assert", "    pytest.xfail()\n    assert"),
+        TEST_FILE.replace("    assert", "    pytest.skip()\n    assert"),
+        TEST_FILE.replace("import pytest\n", "import pytest\nfrom pytest import skip as later\n"),
+    ]
+    for text in hiding:
+        project.write(TEST, text)
+        assert project.check("pending", ci=True).code != 0, text
 
 
 # --- Hooks are switched on -------------------------------------------------------------------

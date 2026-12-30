@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from tests.conftest import DECISIONS, MILESTONE, TEST_FILE, Project
+from tests.conftest import DECISIONS, MILESTONE, ROOT, TEST_FILE, Project
 
 # Built from pieces so that this file does not itself contain a secret.
 FAKE_KEYS = {
@@ -109,6 +109,48 @@ def test_a_secret_cannot_be_approved(project: Project) -> None:
     assert project.git("push", "origin", "HEAD").code != 0
 
 
+@pytest.mark.requirement("M0-R8")
+def test_marking_a_secret_as_allowed_does_not_help(project: Project) -> None:
+    line = f"key = '{FAKE_KEYS['github']}'"
+    assert project.commit("notes.md", f"{line}  # gitleaks:allow\n").code != 0
+    project.write("notes.md", "clean\n")
+    project.write(".gitleaksignore", "notes.md:github-pat:1\n")
+    project.must("add", "-A")
+    assert project.git("commit", "-m", "x").code != 0, "the ignore file itself is refused"
+
+
+@pytest.mark.requirement("M0-R8")
+def test_secrets_in_messages_and_pr_text_are_blocked(project: Project) -> None:
+    from tests.hooks.test_gates import ready
+
+    ready(project)
+    command = f"gh pr create --title M9 --body 'key {FAKE_KEYS['github']}'"
+    assert project.shell(command) == "deny"
+    project.save(f"use {FAKE_KEYS['github']}")
+    refused = project.git("push", "origin", "HEAD")
+    assert refused.code != 0 and "secret" in refused.out.lower()
+
+
+@pytest.mark.requirement("M0-R8")
+@pytest.mark.requirement("M0-R13")
+def test_the_staged_version_is_what_gets_checked(project: Project) -> None:
+    from tests.hooks.test_gates import ACCEPT
+
+    project.say(ACCEPT)
+    project.review("test-reviewer")
+    for name, bad, good in (
+        ("notes.md", FAKE_KEYS["github"], "clean\n"),
+        ("tools/sample.py", BAD_PYTHON["types"], "X = 1\n"),
+    ):
+        project.write(name, bad)
+        project.must("add", name)
+        project.write(name, good)
+        assert project.git("commit", "-m", "x").code != 0, name
+        project.must("add", name)
+        clean = project.git("commit", "-m", "x")
+        assert clean.code == 0, clean.out
+
+
 # --- M0-R9: keys come from encrypted storage -------------------------------------------------
 
 
@@ -132,6 +174,19 @@ def test_reading_keys_any_other_way_fails(project: Project) -> None:
     result = project.check("keys")
     assert result.code != 0 and "good.py" not in result.out
     assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(len(PLAIN_KEYS))}
+
+
+@pytest.mark.requirement("M0-R9")
+def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
+    project.write("app/good.yaml", "token: ${{ secrets.HF_TOKEN }}\napi_key:\nmax_tokens: 256\n")
+    project.write("app/good.rs", 'let p = std::env::var("PORT");\n')
+    passed = project.check("keys")
+    assert passed.code == 0, passed.out
+    project.write("app/bad1.rs", 'let k = std::env::var("API_KEY");\n')
+    project.write("app/bad2.yaml", "api_key: abcdef\n")
+    project.write("app/bad3.Dockerfile", "ENV HF_TOKEN=abcdef\n")
+    result = project.check("keys")
+    assert set(re.findall(r"bad\d", result.out)) == {"bad1", "bad2", "bad3"}
 
 
 @pytest.mark.requirement("M0-R9")
@@ -227,9 +282,13 @@ def test_bad_python_cannot_be_committed(project: Project, kind: str) -> None:
 
 
 @pytest.mark.requirement("M0-R13")
-def test_code_in_new_folders_is_checked_too(project: Project) -> None:
-    project.write("app/main.py", BAD_PYTHON["types"])
-    assert project.check("types").code != 0
+def test_new_code_is_checked_wherever_it_is(project: Project) -> None:
+    for name in ("app/main.py", "src/new.py", "scripts/new.py", "tests/test_new.py"):
+        path = project.write(name, BAD_PYTHON["types"])
+        assert project.check("types").code != 0, name
+        project.write(name, BAD_PYTHON["lint"])
+        assert project.check("lint").code != 0, name
+        path.unlink()
 
 
 @pytest.mark.requirement("M0-R13")
@@ -269,6 +328,12 @@ def test_good_rust_passes_and_no_rust_is_fine(project: Project) -> None:
     assert result.code == 0, result.out
 
 
+@pytest.mark.requirement("M0-R14")
+def test_rust_that_no_project_file_covers_fails(project: Project) -> None:
+    project.write("crate/src/lib.rs", GOOD_RUST)
+    assert project.check("rust").code != 0
+
+
 # --- M0-R16: locked versions -----------------------------------------------------------------
 
 
@@ -291,3 +356,60 @@ def test_versions_must_be_locked(project: Project) -> None:
 def test_unknown_or_broken_checks_never_pass(project: Project) -> None:
     result = project.run(sys.executable, "tools/check.py", "--only", "no-such-check")
     assert result.code != 0 and "no-such-check" in result.out
+
+
+@pytest.mark.requirement("M0-R13")
+@pytest.mark.requirement("M0-R14")
+@pytest.mark.requirement("M0-R8")
+def test_a_missing_tool_fails_the_check(project: Project) -> None:
+    project.write("crate/Cargo.toml", CARGO)
+    project.write("crate/src/lib.rs", GOOD_RUST)
+    for name in ("rust", "secrets", "lock"):
+        assert project.check(name, hide_tools=True).code != 0, name
+
+
+@pytest.mark.requirement("M0-R5")
+@pytest.mark.requirement("M0-R8")
+@pytest.mark.requirement("M0-R9")
+@pytest.mark.requirement("M0-R10")
+@pytest.mark.requirement("M0-R13")
+@pytest.mark.requirement("M0-R14")
+@pytest.mark.requirement("M0-R16")
+@pytest.mark.requirement("M0-R23")
+def test_the_plain_command_and_the_commit_run_every_check(project: Project) -> None:
+    from tests.hooks.test_gates import ACCEPT
+
+    clean = project.run(sys.executable, "tools/check.py")
+    assert clean.code == 0, clean.out
+    project.say(ACCEPT)
+    project.review("test-reviewer")
+    settings = (project.path / "pyproject.toml").read_text(encoding="utf-8")
+    bad = {
+        "format": ("tools/a.py", BAD_PYTHON["format"]),
+        "lint": ("tools/b.py", BAD_PYTHON["lint"]),
+        "types": ("tools/c.py", BAD_PYTHON["types"]),
+        "tests": ("tests/test_bad.py", "def test_bad() -> None:\n    assert not 1\n"),
+        "requirements": ("milestones/M8.md", MILESTONE.replace("M9", "M8")),
+        "decisions": ("decisions.md", DECISIONS + "| D-002 | 2026-01-02 | A | B | Accepted |\n"),
+        "secrets": ("notes.md", FAKE_KEYS["github"]),
+        "addresses": ("app/a.yaml", f"url: {WEB}api.example.com\n"),
+        "keys": ("app/b.yaml", "api_key: abcdef\n"),
+        "rust": ("crate/src/lib.rs", GOOD_RUST),
+        "lock": ("pyproject.toml", settings.replace('"httpx>=0.27",', '"httpx>=0.27",\n    "rich>=13",')),
+    }
+    for name, text in bad.values():
+        project.write(name, text)
+    project.must("add", "-A")
+    for result in (project.run(sys.executable, "tools/check.py"), project.git("commit", "-m", "x")):
+        assert result.code != 0
+        assert set(re.findall(r"FAILED (\w+)", result.out)) == set(bad)
+
+
+@pytest.mark.requirement("M0-R5")
+@pytest.mark.requirement("M0-R7")
+@pytest.mark.requirement("M0-R16")
+def test_github_runs_the_full_command() -> None:
+    text = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    commands = [line.strip() for line in text.splitlines() if "tools/check.py" in line]
+    assert len(commands) == 1 and commands[0].endswith("tools/check.py --ci")
+    assert "pull_request:" in text and "continue-on-error" not in text and "paths" not in text

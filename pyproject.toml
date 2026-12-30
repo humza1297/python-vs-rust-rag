@@ -51,7 +51,13 @@ markers = ["requirement(id): the milestone requirement this test proves"]
 # The old code is skipped because milestone 1 deletes it.
 [tool.ruff]
 line-length = 110
-extend-exclude = ["src", "scripts", "tests/test_*.py"]
+extend-exclude = [
+    "src/rag_sandbox",
+    "scripts/download_beir_scifact.py",
+    "tests/test_eval_metrics.py",
+    "tests/test_pipeline_and_api.py",
+    "tests/test_python_backend.py",
+]
 
 [tool.ruff.lint]
 select = ["ANN", "ARG", "B", "C4", "E", "F", "I", "N", "PTH", "RET", "S", "SIM", "UP", "W"]
@@ -62,5 +68,4 @@ ignore = ["S603", "S607"]  # Running fixed git, uv and cargo commands is what th
 
 [tool.mypy]
 strict = true
-files = ["tools", ".claude/hooks", "tests/hooks", "tests/tools", "tests/conftest.py"]
 explicit_package_bases = true
