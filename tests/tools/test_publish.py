@@ -58,6 +58,27 @@ def test_author_details_block_the_push(project: Project, key: str, value: str) -
 
 
 @pytest.mark.requirement("M0-R11")
+def test_the_committer_counts_as_well_as_the_author(project: Project) -> None:
+    project.must("config", "user.email", EMAIL)
+    project.save("work", "--author", "Example <dev@example.com>")
+    assert not push(project)[0]
+
+
+@pytest.mark.requirement("M0-R11")
+@pytest.mark.requirement("M0-R12")
+def test_pushing_another_branch_is_checked_and_approved_for_that_branch(project: Project) -> None:
+    project.write("notes.md", EMAIL)
+    project.save("notes")
+    project.must("switch", "-q", "-c", "feat/m8-clean", "main")
+    refused = project.git("push", "origin", "feat/m9-example")
+    items = re.findall(r"PII-[0-9A-F]{6}", refused.out)
+    assert refused.code != 0 and items
+    project.say(f"I approve publishing {items[0]}")
+    assert project.git("push", "origin", "feat/m9-example").code != 0, "approved while on another branch"
+    assert push(project)[0], "the clean branch has nothing private"
+
+
+@pytest.mark.requirement("M0-R11")
 def test_ordinary_work_can_be_pushed(project: Project) -> None:
     project.write(
         "notes.md",

@@ -102,10 +102,12 @@ class Project:
         target.write_text(text, encoding="utf-8", newline="\n")
         return target
 
-    def save(self, message: str = "setup") -> None:
+    def save(self, message: str = "setup", *options: str) -> None:
         """Commit everything without the hooks, to prepare a situation for a test."""
         self.must("add", "-A")
-        self.must("-c", f"core.hooksPath={self.remote}", "commit", "-q", "--allow-empty", "-m", message)
+        self.must(
+            "-c", f"core.hooksPath={self.remote}", "commit", "-q", "--allow-empty", "-m", message, *options
+        )
 
     def commit(self, name: str, text: str) -> Result:
         """Commit one file with the hooks active."""

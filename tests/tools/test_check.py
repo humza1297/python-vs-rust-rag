@@ -100,6 +100,20 @@ def test_a_secret_cannot_be_pushed_even_if_deleted_later(project: Project) -> No
 
 
 @pytest.mark.requirement("M0-R8")
+def test_pushing_another_branch_or_a_tag_is_checked_too(project: Project) -> None:
+    project.write("notes.md", FAKE_KEYS["github"])
+    project.save("oops")
+    project.must("tag", "v1")
+    project.must("switch", "-q", "-c", "feat/m8-clean", "main")
+    for target in ("feat/m9-example", "v1", "feat/m9-example:other", "--all", "--tags"):
+        refused = project.git("push", "origin", target)
+        assert refused.code != 0 and "secret" in refused.out.lower(), target
+    project.must("switch", "-q", "feat/m9-example")
+    clean = project.git("push", "origin", "feat/m8-clean")
+    assert clean.code == 0, "only what is pushed matters: " + clean.out
+
+
+@pytest.mark.requirement("M0-R8")
 def test_a_secret_cannot_be_approved(project: Project) -> None:
     project.write("notes.md", FAKE_KEYS["github"])
     project.save("oops")
@@ -185,8 +199,11 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/bad1.rs", 'let k = std::env::var("API_KEY");\n')
     project.write("app/bad2.yaml", "api_key: abcdef\n")
     project.write("app/bad3.Dockerfile", "ENV HF_TOKEN=abcdef\n")
+    project.write("app/bad4.py", 'connect(api_key="abcdef")\n')
+    project.write("app/bad5.json", '{"client_secret": "abcdef"}\n')
+    project.write("app/bad6.toml", 'password = "abcdef"\n')
     result = project.check("keys")
-    assert set(re.findall(r"bad\d", result.out)) == {"bad1", "bad2", "bad3"}
+    assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(1, 7)}
 
 
 @pytest.mark.requirement("M0-R9")
@@ -228,7 +245,14 @@ def test_windows_uses_the_credential_manager() -> None:
 
 @pytest.mark.requirement("M0-R10")
 def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
-    bad = ["api.example.com/v1", "8.8.8.8/", "localhost.evil.com/", "localhost@evil.com/"]
+    bad = [
+        "api.example.com/v1",
+        "8.8.8.8/",
+        "localhost.evil.com/",
+        "localhost@evil.com/",
+        "192.168.1.5/",
+        "10.0.0.5/",
+    ]
     good = ["localhost:11434", "127.0.0.1:8000", "ollama:11434"]
     kinds = ("py", "yaml", "rs", "toml", "Dockerfile")
     for kind in kinds:
@@ -242,7 +266,7 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
             project.write(f"app/bad{n}.{kind}", f'U: "{address}"\n')
     result = project.check("addresses")
     assert result.code != 0 and "good." not in result.out
-    assert {f"bad{n}.{k}" for n in range(5) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
+    assert {f"bad{n}.{k}" for n in range(7) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
 
 
 # --- M0-R13: Python checks -------------------------------------------------------------------
@@ -283,11 +307,19 @@ def test_bad_python_cannot_be_committed(project: Project, kind: str) -> None:
 
 @pytest.mark.requirement("M0-R13")
 def test_new_code_is_checked_wherever_it_is(project: Project) -> None:
-    for name in ("app/main.py", "src/new.py", "scripts/new.py", "tests/test_new.py"):
+    for name in (
+        "app/main.py",
+        "src/new.py",
+        "src/rag_sandbox/new.py",
+        "scripts/new.py",
+        "tests/test_new.py",
+    ):
         path = project.write(name, BAD_PYTHON["types"])
         assert project.check("types").code != 0, name
         project.write(name, BAD_PYTHON["lint"])
         assert project.check("lint").code != 0, name
+        project.write(name, BAD_PYTHON["format"])
+        assert project.check("format").code != 0, name
         path.unlink()
 
 
@@ -307,6 +339,8 @@ BAD_RUST = {
     "format": GOOD_RUST.replace("    n / 2", "n/2"),
     "lint": GOOD_RUST.replace("    n / 2", "    let r = n / 2;\n    return r;"),
     "unsafe": GOOD_RUST.replace("    n / 2", "    unsafe { *std::ptr::addr_of!(n) / 2 }"),
+    "unsafe, switched off": "#![allow(unsafe_code)]\n"
+    + GOOD_RUST.replace("    n / 2", "    unsafe { *std::ptr::addr_of!(n) / 2 }"),
     "types": GOOD_RUST.replace("    n / 2", '    "x"'),
 }
 
@@ -412,4 +446,5 @@ def test_github_runs_the_full_command() -> None:
     text = (ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
     commands = [line.strip() for line in text.splitlines() if "tools/check.py" in line]
     assert len(commands) == 1 and commands[0].endswith("tools/check.py --ci")
+    assert "uv sync --frozen" in text and "pip install" not in text, "use the locked versions"
     assert "pull_request:" in text and "continue-on-error" not in text and "paths" not in text

@@ -48,12 +48,28 @@ testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
 markers = ["requirement(id): the milestone requirement this test proves"]
 
-# The old code is skipped because milestone 1 deletes it.
+# These old files are skipped because milestone 1 deletes them. Do not add new ones.
 [tool.ruff]
 line-length = 110
 extend-exclude = [
-    "src/rag_sandbox",
     "scripts/download_beir_scifact.py",
+    "src/rag_sandbox/__init__.py",
+    "src/rag_sandbox/api.py",
+    "src/rag_sandbox/backends/__init__.py",
+    "src/rag_sandbox/backends/base.py",
+    "src/rag_sandbox/backends/python_backend.py",
+    "src/rag_sandbox/config.py",
+    "src/rag_sandbox/embeddings.py",
+    "src/rag_sandbox/eval/__init__.py",
+    "src/rag_sandbox/eval/metrics.py",
+    "src/rag_sandbox/eval/runner.py",
+    "src/rag_sandbox/llm.py",
+    "src/rag_sandbox/pipeline.py",
+    "src/rag_sandbox/prompts.py",
+    "src/rag_sandbox/reranker.py",
+    "src/rag_sandbox/schemas.py",
+    "src/rag_sandbox/timing.py",
+    "src/rag_sandbox/vector_store.py",
     "tests/test_eval_metrics.py",
     "tests/test_pipeline_and_api.py",
     "tests/test_python_backend.py",

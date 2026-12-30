@@ -166,6 +166,7 @@ def test_claude_cannot_write_records_with_file_tools(project: Project) -> None:
     for name in [*(str(p.relative_to(project.path)) for p in records), ".git/approvals/new.json"]:
         assert project.edit(name) == "deny", name
     assert project.edit("docs/../.git/approvals/new.json") == "deny"
+    assert project.edit(".GIT/Approvals/new.json") == "deny"
 
 
 FAKING = [
@@ -204,7 +205,8 @@ def test_reading_and_testing_the_recorders_is_allowed(project: Project) -> None:
 def test_code_waits_for_reviewed_tests(project: Project) -> None:
     project.say(ACCEPT)
     assert project.edit(TEST) == "allow"
-    assert project.edit(CODE) == "deny"
+    for name in (CODE, "crate/src/lib.rs", "Dockerfile", "configs/a.yaml"):
+        assert project.edit(name) == "deny", name
     project.review("test-reviewer", "One bad test.\n\nVerdict: FAIL")
     assert project.edit(CODE) == "deny"
     project.review("code-reviewer")
@@ -285,6 +287,7 @@ def test_changing_a_guardrail_asks_the_user(project: Project) -> None:
     project.say(ACCEPT)
     project.review("test-reviewer")
     assert {g: project.edit(g) for g in GUARDS} == dict.fromkeys(GUARDS, "ask")
+    assert project.edit(".Claude/Hooks/gates.py") == "ask"
     assert project.edit(CODE) == "allow"
 
 
@@ -391,6 +394,9 @@ def test_an_open_pr_only_receives_reviewed_commits(project: Project) -> None:
     project.write("notes.md", "second\n")
     project.save("second")
     assert project.git("push", "origin", "HEAD").code != 0
+    project.must("switch", "-q", "-c", "feat/m8-other")
+    assert project.git("push", "origin", "feat/m9-example").code != 0, "pushed from another branch"
+    project.must("switch", "-q", "feat/m9-example")
     ready(project)
     reviewed = project.git("push", "origin", "HEAD")
     assert reviewed.code == 0, reviewed.out
