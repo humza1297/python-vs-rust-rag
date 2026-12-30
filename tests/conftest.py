@@ -161,7 +161,11 @@ class Project:
 
     def check(self, *names: str, ci: bool = False) -> Result:
         extra = ["--ci"] if ci else []
-        return self.run(sys.executable, "tools/check.py", "--only", ",".join(names), *extra)
+        result = self.run(sys.executable, "tools/check.py", "--only", ",".join(names), *extra)
+        # A crash or a missing command must not look like a check that found a problem.
+        assert result.code in (0, 1), f"the check itself broke: {result.out}"
+        assert (result.code == 1) == any(f"FAILED {name}" in result.out for name in names), result.out
+        return result
 
 
 def link_environment(target: Path) -> None:

@@ -289,4 +289,5 @@ def test_versions_must_be_locked(project: Project) -> None:
 
 @pytest.mark.requirement("M0-R13")
 def test_unknown_or_broken_checks_never_pass(project: Project) -> None:
-    assert project.check("no-such-check").code != 0
+    result = project.run(sys.executable, "tools/check.py", "--only", "no-such-check")
+    assert result.code != 0 and "no-such-check" in result.out
