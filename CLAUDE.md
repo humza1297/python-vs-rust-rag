@@ -20,7 +20,7 @@ Measure what changes in **speed, accuracy and security** when the slow parts of 
 
 ## Questions
 - Asking the user questions is encouraged. Ask rather than guess.
-- Before starting a milestone or an unclear task, use the `align-questions` skill, then confirm with `in-your-own-words`.
+- Before starting a milestone or an unclear task, use the `align-questions` skill, then confirm with `in-your-own-words` (both are shared skills, not in this repo).
 
 ## Git
 - **Nothing is added to `main` directly. Everything goes through a pull request.** Hooks enforce this; never bypass them.
@@ -36,6 +36,8 @@ A checkpoint is a piece of work that can be verified by running it.
 
 ## Decisions
 - Record every decision in `decisions.md` when it is made, whether the user or Claude made it.
+- Label each one **User** or **Model** (who came up with it), and **Explicit** (the user asked for it or clearly agreed) or **Implicit** (you assumed it). If unsure, it is Implicit.
+- Never present your own decision as the user's. When reporting work, list your implicit decisions separately.
 - This includes changes of direction, their cause (such as a limitation), and whether the user accepted them.
 - Ask the user before changing direction.
 - Do not rewrite old entries. Add a new one and mark the old one as superseded.
