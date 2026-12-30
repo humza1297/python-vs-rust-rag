@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from tests.conftest import Project
+from tests.conftest import ROOT, Project
 
 pytestmark = pytest.mark.requirement("M0-R1")
 
@@ -149,7 +151,11 @@ def test_first_push_that_creates_main_is_allowed(project: Project) -> None:
 
 
 def test_hook_is_switched_on() -> None:
-    from tests.conftest import ROOT
-
-    settings = (ROOT / ".claude" / "settings.json").read_text(encoding="utf-8")
-    assert "protect_main.py" in settings
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    tools = {
+        tool
+        for group in settings["hooks"]["PreToolUse"]
+        if any("protect_main.py" in hook["command"] for hook in group["hooks"])
+        for tool in group["matcher"].split("|")
+    }
+    assert {"Bash", "PowerShell"} <= tools

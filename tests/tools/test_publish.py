@@ -17,6 +17,20 @@ PERSONAL = {
     "id number": "536-22" + "-8145",
     "home folder": "C:\\Us" + "ers\\josmith\\notes",
 }
+# The same kinds, written the other ways people write them.
+VARIANTS = [
+    "(415)" + " 555-2671",
+    "415-555" + "-2671",
+    "415.555" + ".2671",
+    "+44 20 7946" + " 0958",
+    "4111-1111" + "-1111-1111",
+    "41111111" + "11111111",
+    "C:/Us" + "ers/josmith/notes",
+    "/c/Us" + "ers/josmith/notes",
+    "/ho" + "me/josmith/notes",
+    "/Us" + "ers/josmith/notes",
+    "Jo.Smith+x" + "@" + "mail.realcompany.co.uk",
+]
 EMAIL = PERSONAL["email"]
 
 
@@ -32,6 +46,37 @@ def test_personal_data_in_a_file_blocks_the_push(project: Project, kind: str) ->
     project.save("notes")
     pushed, items = push(project)
     assert not pushed and items
+
+
+@pytest.mark.requirement("M0-R11")
+def test_other_ways_of_writing_personal_data_are_found(project: Project) -> None:
+    project.write("notes.md", "\n".join(VARIANTS))
+    project.save("notes")
+    pushed, items = push(project)
+    assert not pushed and len(set(items)) == len(VARIANTS)
+
+
+@pytest.mark.requirement("M0-R11")
+def test_personal_data_in_a_file_name_blocks_the_push(project: Project) -> None:
+    project.write(f"docs/{EMAIL}.md", "Nothing private\n")
+    project.save("docs")
+    assert not push(project)[0]
+
+
+@pytest.mark.requirement("M0-R11")
+@pytest.mark.requirement("M0-R8")
+def test_text_added_while_merging_is_checked(project: Project) -> None:
+    project.write("notes.md", "one\n")
+    project.save("one side")
+    project.must("switch", "-q", "-c", "other", "main")
+    project.write("notes.md", "two\n")
+    project.save("other side")
+    project.must("switch", "-q", "feat/m9-example")
+    assert project.git("merge", "other").code != 0, "the test needs a conflict"
+    project.write("notes.md", f"one and two, ask {EMAIL}\n")
+    project.save("merge")
+    assert len(project.must("rev-list", "--parents", "-1", "HEAD").split()) == 3
+    assert not push(project)[0]
 
 
 @pytest.mark.requirement("M0-R11")

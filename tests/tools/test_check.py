@@ -48,6 +48,10 @@ def test_requirements_not_accepted_yet_can_wait(project: Project) -> None:
     draft = MILESTONE.replace("M9", "M10").replace("Accepted", "Waiting for the user's acceptance")
     project.write("milestones/M10.md", draft)
     assert project.check("requirements").code == 0
+    project.write("milestones/M10.md", draft + "| M10-R3 | Forgotten | Test |\n")
+    project.write("tests/test_ten.py", TEST_FILE.replace("M9", "M10"))
+    started = project.check("requirements")
+    assert started.code != 0 and "M10-R3" in started.out, "tests exist, so the wait is over"
 
 
 # --- M0-R23: decision labels -----------------------------------------------------------------
@@ -140,6 +144,8 @@ def test_secrets_in_messages_and_pr_text_are_blocked(project: Project) -> None:
     ready(project)
     command = f"gh pr create --title M9 --body 'key {FAKE_KEYS['github']}'"
     assert project.shell(command) == "deny"
+    commit = project.git("commit", "--allow-empty", "-m", f"use {FAKE_KEYS['github']}")
+    assert commit.code != 0 and "secret" in commit.out.lower()
     project.save(f"use {FAKE_KEYS['github']}")
     refused = project.git("push", "origin", "HEAD")
     assert refused.code != 0 and "secret" in refused.out.lower()
@@ -254,7 +260,7 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
         "10.0.0.5/",
     ]
     good = ["localhost:11434", "127.0.0.1:8000", "ollama:11434"]
-    kinds = ("py", "yaml", "rs", "toml", "Dockerfile")
+    kinds = ("py", "yaml", "yml", "rs", "toml", "json", "sh", "ps1", "Dockerfile")
     for kind in kinds:
         project.write(
             f"app/good.{kind}", "\n".join([f'U: "{WEB}{x}"' for x in good] + ["https://a.example.com"])
@@ -264,7 +270,9 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
     for kind in kinds:
         for n, address in enumerate([*(WEB + x for x in bad), "HTTP:" + "//api.example.com"]):
             project.write(f"app/bad{n}.{kind}", f'U: "{address}"\n')
+    project.write("app/Dockerfile", f"RUN curl {WEB}api.example.com\n")
     result = project.check("addresses")
+    assert re.search(r"app.Dockerfile", result.out)
     assert result.code != 0 and "good." not in result.out
     assert {f"bad{n}.{k}" for n in range(7) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
 
@@ -360,6 +368,15 @@ def test_good_rust_passes_and_no_rust_is_fine(project: Project) -> None:
     project.write("crate/src/lib.rs", GOOD_RUST)
     result = project.check("rust")
     assert result.code == 0, result.out
+
+
+@pytest.mark.requirement("M0-R14")
+def test_rust_tests_are_checked_too(project: Project) -> None:
+    project.write("crate/Cargo.toml", CARGO)
+    project.write("crate/src/lib.rs", GOOD_RUST)
+    body = "    let n = 4_u32;\n    assert_eq!(unsafe { *std::ptr::addr_of!(n) }, 4);\n"
+    project.write("crate/tests/a.rs", f"//! Tests.\n\n#[test]\nfn reads() {{\n{body}}}\n")
+    assert project.check("rust").code != 0
 
 
 @pytest.mark.requirement("M0-R14")

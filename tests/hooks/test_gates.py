@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -218,7 +219,9 @@ def test_code_waits_for_reviewed_tests(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R6")
-@pytest.mark.parametrize("changed", ["milestones/M9.md", TEST, "tests/conftest.py"])
+@pytest.mark.parametrize(
+    "changed", ["milestones/M9.md", TEST, "tests/conftest.py", "tests/unit/test_more.py"]
+)
 def test_changing_tests_or_requirements_needs_a_new_review(project: Project, changed: str) -> None:
     project.say(ACCEPT)
     project.review("test-reviewer")
@@ -248,9 +251,15 @@ def test_finishing_a_requirement_keeps_the_review(project: Project) -> None:
 @pytest.mark.requirement("M0-R6")
 def test_uncovered_requirement_blocks_code_even_after_review(project: Project) -> None:
     project.say(ACCEPT)
-    project.write(TEST, TEST_FILE.replace("M9-R1", "M9-R7"))
-    project.review("test-reviewer")
-    assert project.edit(CODE) == "deny"
+    waiting = MILESTONE.replace("Accepted", "Waiting for the user's acceptance")
+    for milestone in (MILESTONE, waiting):
+        project.write("milestones/M9.md", milestone)
+        project.write(TEST, TEST_FILE.replace("M9-R1", "M9-R7"))
+        project.review("test-reviewer")
+        assert project.edit(CODE) == "deny", milestone
+        project.write(TEST, TEST_FILE)
+        project.review("test-reviewer")
+        assert project.edit(CODE) == "allow", milestone
 
 
 @pytest.mark.requirement("M0-R6")
@@ -366,6 +375,14 @@ def test_reviews_count_only_for_that_exact_commit(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R19")
+def test_a_review_of_uncommitted_changes_does_not_count(project: Project) -> None:
+    fix = project.write("notes.md", "a fix that never gets committed\n")
+    ready(project)
+    fix.unlink()
+    assert project.shell(OPEN_PR) == "deny"
+
+
+@pytest.mark.requirement("M0-R19")
 @pytest.mark.parametrize("during", REVIEWERS)
 def test_commit_made_during_a_review_is_not_covered(project: Project, during: str) -> None:
     for agent in sorted(REVIEWERS, key=lambda name: name != during):
@@ -454,6 +471,16 @@ def test_expected_failures_cannot_hide_in_the_tests(project: Project) -> None:
     for text in hiding:
         project.write(TEST, text)
         assert project.check("pending", ci=True).code != 0, text
+    project.save("hidden")
+    ready(project)
+    assert project.shell(OPEN_PR) == "deny"
+
+
+@pytest.mark.requirement("M0-R7")
+def test_the_full_github_command_includes_unfinished_tests(project: Project) -> None:
+    project.write("tests/pending.txt", "M9-R1\n")
+    result = project.run(sys.executable, "tools/check.py", "--ci")
+    assert result.code != 0 and "FAILED pending" in result.out
 
 
 # --- Hooks are switched on -------------------------------------------------------------------
