@@ -116,6 +116,8 @@ def test_git_itself_refuses_every_other_way_to_move_main(project: Project) -> No
         "reset --hard feat/m9-example",
         "rebase feat/m9-example",
     ):
+        project.must("reset", "-q", "--hard")
+        assert project.must("status", "--porcelain") == "", "git itself refuses a rebase on unclean work"
         assert project.git(*command.split()).code != 0, command
         assert project.must("rev-parse", "main") == before, command
         project.git("rebase", "--abort")
