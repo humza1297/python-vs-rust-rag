@@ -34,7 +34,7 @@ def violation(raw: str) -> str | None:
         GIT + r"commit\b" + ARGS + r"\s-[a-zA-Z]*n[a-zA-Z]*\b", cmd
     ):
         return "Skipping git hooks (--no-verify) is not allowed."
-    if re.search(GIT + r"push\b" + ARGS + r"[\s:/+](?:main|master)(?=\s|$|[;&|])", cmd):
+    if re.search(GIT + r"push\b" + ARGS + r"(?:[\s:+]|refs/heads/)(?:main|master)(?=\s|$|[;&|])", cmd):
         if git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"):
             return "Pushing to main is not allowed."
     if re.search(GIT + r"(?:update-ref\b" + ARGS + r"refs/heads/|branch\s+(?:-f|--force)\s+)(?:main|master)\b", cmd):
