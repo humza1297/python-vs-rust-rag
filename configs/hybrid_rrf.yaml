@@ -1,0 +1,39 @@
+name: hybrid_rrf
+description: Hybrid dense + Okapi BM25 RRF fusion, 512-char chunks, no reranker, hardened v2 prompt.
+backend: python
+
+chunking:
+  chunk_size: 512
+  chunk_overlap: 64
+
+embedding:
+  provider: hash_tfidf
+  model_name: hash-tfidf-384
+  dim: 384
+
+retrieval:
+  mode: hybrid
+  top_k: 5
+  candidate_k: 20
+  rrf_k: 60
+  alpha_dense: 0.5
+  bm25_k1: 1.5
+  bm25_b: 0.75
+
+reranker:
+  provider: none
+
+prompt:
+  template: v2_grounded_hardened
+  max_context_chars: 6000
+
+guardrails:
+  enabled: true
+  block_on_injection: false
+
+llm:
+  provider: mock
+  model_name: mock-extractive-v1
+  temperature: 0.0
+  mock_ttft_ms: 0.0
+  mock_decode_ms: 0.0

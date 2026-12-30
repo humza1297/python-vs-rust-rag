@@ -1,0 +1,40 @@
+name: ollama_live
+description: Live local Ollama experiment using nomic-embed-text and llama3.2:3b at temperature=0.0.
+backend: python
+
+chunking:
+  chunk_size: 512
+  chunk_overlap: 64
+
+embedding:
+  provider: ollama
+  model_name: nomic-embed-text
+  dim: 768
+  ollama_base_url: http://localhost:11434
+
+retrieval:
+  mode: hybrid
+  top_k: 5
+  candidate_k: 20
+  rrf_k: 60
+  alpha_dense: 0.5
+  bm25_k1: 1.5
+  bm25_b: 0.75
+
+reranker:
+  provider: lexical_overlap
+
+prompt:
+  template: v2_grounded_hardened
+  max_context_chars: 6000
+
+guardrails:
+  enabled: true
+  block_on_injection: false
+
+llm:
+  provider: ollama
+  model_name: llama3.2:3b
+  base_url: http://localhost:11434
+  temperature: 0.0
+  max_tokens: 256
