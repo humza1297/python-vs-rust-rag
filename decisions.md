@@ -16,3 +16,4 @@ Newest last. With `CLAUDE.md`, this is the ground truth for goal drift reviews.
 | D-007 | 2026-12-29 | Milestones are M0 to M4, as listed in `CLAUDE.md` | Follows the README phases, plus setup and baseline fixes | Claude | Default |
 | D-008 | 2026-12-29 | The user merges PRs, not Claude | Keeps final approval with the user | Claude | Default |
 | D-009 | 2026-12-29 | Rust comes after the Docker sandbox | `RESEARCH_REPORT.md` contradicts itself: its summary puts Rust in Phase 3, while section 8 and the README put it in Phase 4 | Claude | Default |
+| D-010 | 2026-12-29 | Claude asks exhaustive questions, then restates the plan in its own words before building | Both sides need the same understanding of the project | User | Accepted |

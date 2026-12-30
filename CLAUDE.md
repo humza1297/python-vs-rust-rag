@@ -18,6 +18,10 @@ Measure what changes in **speed, accuracy and security** when the slow parts of 
 - Be as concise as possible and get to the point.
 - Prefer tables and bullet points. Avoid long pages of text.
 
+## Questions
+- Asking the user questions is encouraged. Ask rather than guess.
+- Before starting a milestone or an unclear task, use the `align-questions` skill, then confirm with `in-your-own-words`.
+
 ## Git
 - **Nothing is added to `main` directly. Everything goes through a pull request.** Hooks enforce this; never bypass them.
 - Use one branch per milestone, such as `feat/m1-baseline`, and commit at each checkpoint.
