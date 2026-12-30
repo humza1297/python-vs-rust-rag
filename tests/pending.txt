@@ -1,0 +1,20 @@
+# Requirements whose code is not written yet. Their tests are expected to fail.
+# A pull request cannot open until this list is empty.
+M0-R3
+M0-R4
+M0-R5
+M0-R6
+M0-R7
+M0-R8
+M0-R9
+M0-R10
+M0-R11
+M0-R12
+M0-R13
+M0-R14
+M0-R16
+M0-R17
+M0-R18
+M0-R19
+M0-R20
+M0-R23
