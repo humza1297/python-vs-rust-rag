@@ -24,7 +24,6 @@ dev = [
 ]
 ml = [
     "sentence-transformers>=3.0",
-    "ragas>=0.2",
     "datasets>=3.0",
 ]
 
