@@ -1,9 +1,15 @@
 # Python vs Rust RAG
 
 ## Goal
-Measure what changes in **speed, accuracy and security** when the slow parts of a Python RAG system move to Rust. This is a learning and benchmarking project, not a product.
+Give an honest, public answer to **"Is Rust worth it for a real RAG system?"** "No, just use Python" is a good result. This is a learning project, not a product.
 
-**The comparison must be fair:** same data, settings, models and API for both versions. Only the backend behind `src/rag_sandbox/backends/base.py` changes.
+| Topic | Agreed |
+|---|---|
+| Versions compared | 1) Pure Python, 2) Python with ready-made fast libraries, 3) Python with custom Rust for the slow parts only |
+| Rust is worth it if | Full answers arrive at least 20% faster, **or** one machine handles at least twice the users, with no drop in accuracy |
+| Priorities | Accuracy, then speed, then security |
+| Fair comparison | Same data, settings, models and container for all three |
+| Refusals | Refusing is right if the question is dangerous or the answer is not in the documents. It is wrong if the answer is there. Each case is scored separately |
 
 ## What this project handles
 Every check and review must fit this list. A risk that cannot occur here is not worth a test, a check or a finding.
@@ -18,11 +24,15 @@ Every check and review must fit this list. A risk that cannot occur here is not 
 ## Milestones
 | ID | Milestone | Done when |
 |---|---|---|
-| M0 | Project setup | Rules, hooks and review skill work |
-| M1 | Trustworthy Python baseline (finishes Phase 2) | Known evaluation gaps are fixed and a baseline is saved |
-| M2 | Docker sandbox and model/settings sweep (Phase 3) | Pinned containers, load tests and a sweep report |
-| M3 | Rust backend (Phase 4) | Same tests pass on both backends, with a comparison report |
-| M4 | Security tests (Phase 5) | Side-by-side security report |
+| M0 | Project setup | Repo is public, `main` is protected, all guardrails work |
+| M1 | Clean slate and new research | Old code and report are gone, the new report has checked sources |
+| M2 | Python RAG and scoring, in Docker | Runs in a closed container with correct refusal scoring on a small test set |
+| M3 | Guardrails, public data, real models | SciFact baseline saved, using local models or Google Colab |
+| M4 | Ready-made fast libraries version | Same tests pass, results compared |
+| M5 | Custom Rust version | Same tests pass, results compared |
+| M6 | Security tests and final answer | The final report says whether Rust passed the mark |
+
+Each milestone follows the `milestone-start` skill: requirements, the user's acceptance in their own words, tests, test review, code, reviews, pull request.
 
 ## Answers
 - Be as concise as possible and get to the point.
@@ -54,8 +64,25 @@ A checkpoint is a piece of work that can be verified by running it.
 - Ask the user before changing direction.
 - Do not rewrite old entries. Add a new one and mark the old one as superseded.
 
+## Guardrails
+| Rule | Enforced by |
+|---|---|
+| No project code before the milestone is accepted and its tests are reviewed | `gates.py`, commit hook |
+| No secret is committed or pushed. There is no approval for this | commit and push hooks, GitHub |
+| API keys are read only through `tools/keystore.py`, and other machines only over `https` | `tools/check.py` |
+| Personal data is removed. If it is needed, the user types "I approve publishing" with the item's ID | push hook, `gates.py` |
+| Formatting, lint, strict types and tests pass | edit and commit hooks, GitHub |
+| A PR opens only after `code-reviewer`, `goal-drift-reviewer` and `tester` pass that exact commit | `gates.py` |
+| Changing a guardrail needs the user's OK once M0 is merged | `gates.py` |
+
+- Approvals come only from the user's own typed messages. Never write, infer or simulate one.
+- If a hook blocks valid work, say so, then fix the hook and its tests. Never work around it.
+- Every fixed bug gets a test. Use the `systematic-debugging` skill.
+
 ## Commands
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m rag_sandbox.eval.runner --configs configs/hybrid_rrf.yaml --out results/run.json
+uv sync                                             # install the locked packages
+uv run --frozen python tools/check.py               # every check
+uv run --frozen python tools/check.py --only types  # one check
+uv run --frozen pytest tests/hooks tests/tools -n 4 # the guardrails' own tests, slow
 ```

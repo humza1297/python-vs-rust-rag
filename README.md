@@ -2,6 +2,21 @@
 
 A containerized, config-driven **Production RAG Evaluation & Benchmarking Sandbox** designed to systematically compare **models, RAG settings, and runtimes (Pure Python vs. Python + Rust)** across **retrieval & generation accuracy**, **stage-split latency (pre-processing, model TTFT/decode, post-processing, overall)**, and **OWASP LLM & systems security**.
 
+> **This project is restarting.** Milestone 1 replaces the code and research described below. The new goal is an honest answer to "Is Rust worth it for a real RAG system?"
+
+## How this project is run
+A person sets the direction and Claude writes the code, with rules that both must follow.
+
+| Where | What it shows |
+|---|---|
+| [decisions.md](decisions.md) | Every decision, why it was made, and whether the user or the model came up with it |
+| [milestones/](milestones/) | What each milestone must deliver and how that is proved |
+| [CLAUDE.md](CLAUDE.md) | The goal, the rules and what enforces them |
+
+After cloning, run `uv sync` and `git config core.hooksPath .githooks`.
+
+---
+
 See [RESEARCH_REPORT.md](RESEARCH_REPORT.md) for the full Phase 1 architecture, latency (Amdahl's Law), accuracy drift, security, and solo-engineer trade-off analysis.
 
 ---

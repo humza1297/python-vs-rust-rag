@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start tools/git_hook.py with the project's own Python. Without it, nothing may go ahead.
+root=$(git rev-parse --show-toplevel) || exit 1
+for python in "$root/.venv/Scripts/python.exe" "$root/.venv/bin/python"; do
+  if [ -x "$python" ]; then
+    exec "$python" "$root/tools/git_hook.py" "$@" >&2
+  fi
+done
+echo "BLOCKED: the checks are not installed. Run: uv sync" >&2
+exit 1

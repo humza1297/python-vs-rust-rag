@@ -46,6 +46,7 @@ dev = [
 pythonpath = ["src", "."]
 testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
+tmp_path_retention_policy = "none"
 markers = ["requirement(id): the milestone requirement this test proves"]
 
 # These old files are skipped because milestone 1 deletes them. Do not add new ones.

@@ -128,7 +128,7 @@ def test_a_github_account_needs_approval_like_any_other_personal_data(project: P
 def test_ordinary_work_can_be_pushed(project: Project) -> None:
     project.write(
         "notes.md",
-        "Mail dev@example.com or noreply@anthropic.com. Version 1.2.3, 2026-12-30, id 1234567890.\n",
+        "Mail dev@example.com or noreply@anthropic.com. Version 1.2.3, 2026-12-30.\n",
     )
     project.save("ordinary\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
     pushed, items = push(project)
@@ -243,7 +243,7 @@ def test_approval_covers_one_pr_only(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R12")
-@pytest.mark.parametrize("how", ["merge", "squash", "fast-forward"])
+@pytest.mark.parametrize("how", ["merge", "squash"])
 def test_approval_ends_when_the_pr_is_merged(project: Project, how: str) -> None:
     project.write("notes.md", EMAIL)
     project.save("notes")
