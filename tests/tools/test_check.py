@@ -131,6 +131,9 @@ def test_pushing_another_branch_or_a_tag_is_checked_too(project: Project) -> Non
         refused = project.git("push", "origin", target)
         assert refused.code != 0 and "secret" in refused.out.lower(), target
     project.must("switch", "-q", "feat/m9-example")
+    project.must("tag", "-a", "v2", "-m", FAKE_KEYS["github"], "feat/m8-clean")
+    tag = project.git("push", "origin", "v2")
+    assert tag.code != 0 and "secret" in tag.out.lower()
     clean = project.git("push", "origin", "feat/m8-clean")
     assert clean.code == 0, "only what is pushed matters: " + clean.out
 
@@ -200,6 +203,7 @@ def test_the_staged_version_is_what_gets_checked(project: Project) -> None:
 
 
 PLAIN_KEYS = [
+    'from os import environ\nK = environ["HF_TOKEN"]',
     'import os\nK = os.getenv("OPENAI_API_KEY")',
     'import os\nK = os.environ["HF_TOKEN"]',
     'import os\nK = os.environ.get("DB_PASSWORD", "")',

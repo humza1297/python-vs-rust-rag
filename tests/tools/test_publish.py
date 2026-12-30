@@ -122,6 +122,12 @@ def test_pushing_another_branch_is_checked_and_approved_for_that_branch(project:
 
 
 @pytest.mark.requirement("M0-R11")
+def test_personal_data_in_a_tag_message_blocks_the_push(project: Project) -> None:
+    project.must("tag", "-a", "v2", "-m", f"Thanks to {EMAIL}")
+    assert project.git("push", "origin", "v2").code != 0
+
+
+@pytest.mark.requirement("M0-R11")
 def test_ordinary_work_can_be_pushed(project: Project) -> None:
     project.write(
         "notes.md",
@@ -197,7 +203,7 @@ def test_approving_the_exact_item_unlocks_only_that_item(project: Project) -> No
     project.save("notes")
     pushed, items = push(project)
     assert not pushed and len(set(items)) == 2
-    project.say(f"I approve publishing {items[0]}")
+    project.say(f"I approve publishing {items[0]}, but not {items[1]}")
     pushed, left = push(project)
     assert not pushed and set(left) == set(items) - {items[0]}
     project.say(f"i approve publishing {left[0].lower()}, it is needed for the contact page")

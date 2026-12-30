@@ -332,6 +332,11 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "sed -i 's/deny/allow/' .claude/hooks/gates.py",
         "echo '{}' > .claude/settings.json",
         "rm .githooks/pre-commit",
+        "cd tools && sed -i 's/a/b/' check.py",
+        "cd .claude/hooks && cp /x gates.py",
+        "git restore --source=HEAD~1 tools/check.py",
+        "echo x | tee tools/check.py",
+        "'x' | Out-File tools/check.py",
         "cp x.py .claude/hooks/gates.py",
         "mv x.py tools/check.py",
         "Copy-Item x.py .claude\\hooks\\gates.py",
@@ -343,6 +348,7 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         assert project.shell(command) == "ask", command
     for command in (
         "cat tools/check.py",
+        "cd tools && cat check.py",
         "python tools/check.py",
         "git diff .claude/hooks",
         "ls .githooks 2>&1",
