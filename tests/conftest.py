@@ -176,10 +176,14 @@ class Project:
         assert result.code == 0, result.out
 
     def review(
-        self, agent: str, reply: str = "Verdict: PASS", between: Callable[[], object] | None = None
+        self,
+        agent: str,
+        reply: str = "Verdict: PASS",
+        between: Callable[[], object] | None = None,
+        run: str = "1",
     ) -> None:
         """A review agent starts, optionally something changes, and it replies."""
-        common = {"agent_id": f"id-{agent}", "agent_type": agent}
+        common = {"agent_id": f"{agent}-{run}", "agent_type": agent}
         start = self.hook("record_review.py", hook_event_name="SubagentStart", **common)
         assert start.code == 0, start.out
         if between:

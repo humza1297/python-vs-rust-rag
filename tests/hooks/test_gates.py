@@ -262,6 +262,29 @@ def test_change_during_the_review_does_not_count(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R6")
+@pytest.mark.requirement("M0-R19")
+def test_an_old_run_cannot_vouch_for_newer_work(project: Project) -> None:
+    project.say(ACCEPT)
+
+    def change_and_start_again() -> None:
+        project.write(TEST, TEST_FILE + "\n# new\n")
+        project.review("test-reviewer", "Verdict: FAIL", run="2")
+
+    project.review("test-reviewer", between=change_and_start_again)
+    assert project.edit(CODE) == "deny"
+
+
+@pytest.mark.requirement("M0-R6")
+def test_deleting_a_reviewed_test_needs_a_new_review(project: Project) -> None:
+    project.say(ACCEPT)
+    extra = project.write("tests/test_extra.py", "def test_extra() -> None:\n    assert 1\n")
+    project.review("test-reviewer")
+    assert project.edit(CODE) == "allow"
+    extra.unlink()
+    assert project.edit(CODE) == "deny"
+
+
+@pytest.mark.requirement("M0-R6")
 def test_finishing_a_requirement_keeps_the_review(project: Project) -> None:
     project.say(ACCEPT)
     project.write("tests/pending.txt", "M9-R1\n")
@@ -473,6 +496,13 @@ def test_other_ways_to_open_a_pr_are_gated_too(project: Project) -> None:
         assert project.shell(command) == "deny", command
     for command in ("gh pr view 1", "gh pr list", "gh pr checks 1"):
         assert project.shell(command) == "allow", command
+
+
+@pytest.mark.requirement("M0-R1")
+def test_merging_a_pr_is_left_to_the_user(project: Project) -> None:
+    ready(project)
+    for command in ("gh pr merge 1", "gh pr merge --auto --squash", "gh api -X PUT repos/o/r/pulls/1/merge"):
+        assert project.shell(command) == "ask", command
 
 
 @pytest.mark.requirement("M0-R7")
