@@ -64,18 +64,16 @@ def test_personal_data_in_a_file_name_blocks_the_push(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R11")
-@pytest.mark.requirement("M0-R8")
-def test_text_added_while_merging_is_checked(project: Project) -> None:
-    project.write("notes.md", "one\n")
-    project.save("one side")
-    project.must("switch", "-q", "-c", "other", "main")
-    project.write("notes.md", "two\n")
-    project.save("other side")
-    project.must("switch", "-q", "feat/m9-example")
-    assert project.git("merge", "other").code != 0, "the test needs a conflict"
-    project.write("notes.md", f"one and two, ask {EMAIL}\n")
-    project.save("merge")
-    assert len(project.must("rev-list", "--parents", "-1", "HEAD").split()) == 3
+def test_personal_data_added_while_merging_is_found(project: Project) -> None:
+    project.merge_with_conflict(f"one and two, ask {EMAIL}\n")
+    assert not push(project)[0]
+
+
+@pytest.mark.requirement("M0-R11")
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-8-sig"])
+def test_personal_data_in_other_encodings_is_found(project: Project, encoding: str) -> None:
+    project.write("notes.md", f"Ask {EMAIL}\n", encoding)
+    project.save("written by Windows PowerShell")
     assert not push(project)[0]
 
 
@@ -224,6 +222,18 @@ def test_approval_covers_one_pr_only(project: Project) -> None:
     assert not push(project)[0], "another branch is another PR"
     project.must("switch", "-q", "feat/m9-example")
     assert push(project)[0]
+
+
+@pytest.mark.requirement("M0-R12")
+def test_approval_ends_when_the_pr_is_merged(project: Project) -> None:
+    project.write("notes.md", EMAIL)
+    project.save("notes")
+    project.say(f"I approve publishing {push(project)[1][0]}")
+    assert push(project)[0]
+    project.merge_on_github()
+    project.write("other.md", EMAIL)
+    project.save("the next PR from the same branch")
+    assert not push(project)[0]
 
 
 @pytest.mark.requirement("M0-R12")

@@ -104,6 +104,24 @@ def test_a_secret_cannot_be_pushed_even_if_deleted_later(project: Project) -> No
 
 
 @pytest.mark.requirement("M0-R8")
+def test_a_secret_added_while_merging_is_found(project: Project) -> None:
+    project.merge_with_conflict(f"key = '{FAKE_KEYS['github']}'\n")
+    refused = project.git("push", "origin", "HEAD")
+    assert refused.code != 0 and "secret" in refused.out.lower()
+
+
+@pytest.mark.requirement("M0-R8")
+def test_a_secret_in_another_encoding_is_found(project: Project) -> None:
+    project.write("notes.txt", f"key = '{FAKE_KEYS['github']}'\n", "utf-16")
+    project.must("add", "-A")
+    commit = project.git("commit", "-m", "x")
+    assert commit.code != 0 and "secret" in commit.out.lower()
+    project.save("written by Windows PowerShell")
+    refused = project.git("push", "origin", "HEAD")
+    assert refused.code != 0 and "secret" in refused.out.lower()
+
+
+@pytest.mark.requirement("M0-R8")
 def test_pushing_another_branch_or_a_tag_is_checked_too(project: Project) -> None:
     project.write("notes.md", FAKE_KEYS["github"])
     project.save("oops")
@@ -208,8 +226,12 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/bad4.py", 'connect(api_key="abcdef")\n')
     project.write("app/bad5.json", '{"client_secret": "abcdef"}\n')
     project.write("app/bad6.toml", 'password = "abcdef"\n')
+    project.write("app/bad7.sh", "export HF_TOKEN=abcdef\n")
+    project.write("app/bad8.ps1", '$env:HF_TOKEN = "abcdef"\n')
+    project.write("app/bad9.yaml", "environment:\n  - HF_TOKEN=abcdef\n")
+    project.write("app/bad0.rs", 'use std::env;\nlet k = env::var("API_KEY");\n')
     result = project.check("keys")
-    assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(1, 7)}
+    assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(10)}
 
 
 @pytest.mark.requirement("M0-R9")

@@ -96,10 +96,10 @@ class Project:
         assert result.code == 0, f"setup failed: git {args}: {result.out}"
         return result.out.strip()
 
-    def write(self, name: str, text: str) -> Path:
+    def write(self, name: str, text: str, encoding: str = "utf-8") -> Path:
         target = self.path / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8", newline="\n")
+        target.write_text(text, encoding=encoding, newline="\n")
         return target
 
     def save(self, message: str = "setup", *options: str) -> None:
@@ -108,6 +108,24 @@ class Project:
         self.must(
             "-c", f"core.hooksPath={self.remote}", "commit", "-q", "--allow-empty", "-m", message, *options
         )
+
+    def merge_on_github(self) -> None:
+        """The user merges this branch's pull request on GitHub, and this machine hears about it."""
+        self.must("--git-dir", str(self.remote), "fetch", "-q", str(self.path), "HEAD:main")
+        self.must("fetch", "-q", "origin")
+
+    def merge_with_conflict(self, resolution: str) -> None:
+        """Merge two branches that disagree about notes.md, and settle it with this text."""
+        self.write("notes.md", "one\n")
+        self.save("one side")
+        self.must("switch", "-q", "-c", "other", "main")
+        self.write("notes.md", "two\n")
+        self.save("other side")
+        self.must("switch", "-q", "feat/m9-example")
+        assert self.git("merge", "other").code != 0, "the test needs a conflict"
+        self.write("notes.md", resolution)
+        self.save("merge")
+        assert len(self.must("rev-list", "--parents", "-1", "HEAD").split()) == 3
 
     def commit(self, name: str, text: str) -> Result:
         """Commit one file with the hooks active."""
