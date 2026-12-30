@@ -200,6 +200,28 @@ def test_no_kind_of_file_is_exempt_from_the_secret_scan(project: Project) -> Non
         assert refused.code != 0 and "secret" in refused.out.lower(), name
 
 
+def notebook(*cells: str) -> str:
+    """A Colab notebook as it is saved on disk, where every quote inside a cell is escaped."""
+    made = [
+        {"cell_type": "code", "metadata": {}, "outputs": [], "source": cell.splitlines(keepends=True)}
+        for cell in cells
+    ]
+    return json.dumps({"cells": made, "metadata": {}, "nbformat": 4, "nbformat_minor": 5}, indent=1)
+
+
+@pytest.mark.requirement("M0-R8")
+def test_a_secret_in_a_notebook_is_found_everywhere(project: Project) -> None:
+    text = notebook(f'login("{FAKE_KEYS["hugging face"]}")\n')
+    commit = project.commit("colab.ipynb", text)
+    assert commit.code != 0 and "secret in colab.ipynb" in commit.out
+    project.save("committed without the hook")
+    refused = project.git("push", "origin", "HEAD")
+    assert refused.code != 0 and "secret in colab.ipynb" in refused.out
+    project.must("rm", "-q", "colab.ipynb")
+    project.save("removed")
+    assert "secret in colab.ipynb" in project.check("secrets", ci=True).out
+
+
 @pytest.mark.requirement("M0-R8")
 def test_marking_a_secret_as_allowed_does_not_help(project: Project) -> None:
     line = f"key = '{FAKE_KEYS['github']}'"
@@ -281,6 +303,42 @@ def test_reading_keys_any_other_way_fails(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R9")
+def test_keys_in_notebooks_fail(project: Project) -> None:
+    colab = [
+        "!pip install x\n%matplotlib inline\nfiles = !ls\nprint(files)\n",
+        "%%bash\nif true; then ls; fi\n",
+    ]
+    project.write("app/good.ipynb", notebook(*colab, 'import os\nP = os.getenv("PORT")\n'))
+    passed = project.check("keys")
+    assert passed.code == 0, passed.out
+    bad = [
+        'import os\nK = os.getenv("HF_TOKEN")\n',
+        '!ls\nconnect(api_key="abcdef")\n',
+        "%env HF_TOKEN=abcdef\n",
+        "%%bash\nexport HF_TOKEN=abcdef\n",
+    ]
+    for n, cell in enumerate(bad):
+        project.write(f"app/bad{n}.ipynb", notebook("x = 1\n", cell))
+    result = project.check("keys")
+    assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(len(bad))}
+    assert "good" not in result.out
+
+
+@pytest.mark.requirement("M0-R9")
+def test_tokenizer_settings_are_not_keys(project: Project) -> None:
+    project.write(
+        "app/a.py",
+        'PAD_TOKEN = "[PAD]"\nt.eos_token = "</s>"\nload(unk_token="[UNK]")\nD = {"sep_token": "x"}\n',
+    )
+    project.write("app/a.json", '{"pad_token": "[PAD]", "mask_token": "[MASK]"}\n')
+    project.write("app/a.yaml", "bos_token: <s>\ncls_token: x\nmax_token: 512\n")
+    passed = project.check("keys")
+    assert passed.code == 0, passed.out
+    project.write("app/b.yaml", "pad_token: x\nhf_token: abcdef\n")
+    assert "b.yaml:2" in project.check("keys").out
+
+
+@pytest.mark.requirement("M0-R9")
 def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/good.yaml", "token: ${{ secrets.HF_TOKEN }}\napi_key:\nmax_tokens: 256\n")
     project.write("app/good.rs", 'let p = std::env::var("PORT");\n')
@@ -358,7 +416,7 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
         "192.168.1.5/",
         "10.0.0.5/",
     ]
-    good = ["localhost:11434", "127.0.0.1:8000", "ollama:11434"]
+    good = ["localhost:11434", "127.0.0.1:8000", "ollama:11434", "0.0.0.0:8000", "host.docker.internal:11434"]
     kinds = ("py", "yaml", "yml", "rs", "toml", "json", "sh", "ps1", "Dockerfile")
     for kind in kinds:
         project.write(

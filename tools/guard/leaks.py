@@ -39,6 +39,10 @@ def find(texts: Iterable[tuple[str, str]]) -> list[str]:
             # The empty first line stops gitleaks from skipping content that starts like a binary file.
             (folder / "in" / f"{len(labels)}.txt").write_text(f"\n{text}\n", encoding="utf-8")
             labels.append(label)
+            if '\\"' in text:  # Notebooks and other JSON escape quotes, which hides keys from gitleaks.
+                plain = text.replace('\\"', '"')
+                (folder / "in" / f"{len(labels)}.txt").write_text(f"\n{plain}\n", encoding="utf-8")
+                labels.append(label)
         report = folder / "report.json"
         env = {k: v for k, v in os.environ.items() if not k.startswith("GITLEAKS")}
         command = [scanner, "dir", ".", "--no-banner", "--redact", "--ignore-gitleaks-allow"]

@@ -31,7 +31,7 @@ ALLOWED_FOLDERS = {
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?![\w-])")
 HOME = re.compile(
-    r"(?:(?<![A-Za-z])[A-Za-z]:|(?<![\w.}])/[a-z](?=/)|(?<![\w.}]))[\\/]+(?:Users|home)[\\/]+"
+    r"(?:(?<![A-Za-z])[A-Za-z]:|(?<![\w.}])/(?:(?:run/desktop/)?mnt/(?:host/)?)?[a-z](?=/)|(?<![\w.}]))[\\/]+(?:Users|home)[\\/]+"
     r"([^\\/\s\"'`<>|:*?$%{}()\[\],;]+)"
 )
 

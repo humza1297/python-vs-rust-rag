@@ -80,7 +80,6 @@ REMOVERS = {
     "rni",
     "ren",
     "rename",
-    "patch",
 }
 COPIERS = {
     "cp",
@@ -179,7 +178,15 @@ def _targets(command: shell.Command) -> list[str]:
             found += plain
     elif program in ("curl", "wget", "invoke-webrequest", "iwr"):
         found += [w.text for w in shell.option(command.words, "-o", "-O", "--output", "-OutFile")]
+    elif program == "patch":
+        found.append(".")
     elif program == "git":
+        action, rest, _ = shell.git_parts(command)
+        looks = {"--check", "--stat", "--numstat", "--summary"} & set(rest)
+        if (action in ("apply", "am") and not looks) or (
+            action == "stash" and rest[:1] in (["pop"], ["apply"])
+        ):
+            found.append(".")  # The command does not say which files it changes.
         at = next((n for n, a in enumerate(args) if a in ("checkout", "restore", "rm", "mv")), None)
         found += [a for a in args[at + 1 :] if not a.startswith("-")] if at is not None else []
     return found
@@ -224,7 +231,7 @@ def _records(root: Path, folder: str, command: shell.Command) -> bool:
 
 def _guards(root: Path, folder: str, command: shell.Command) -> bool:
     """True if the command would change a guardrail."""
-    everything = command.program in ("rm", "remove-item", "git")
+    everything = command.program in ("rm", "remove-item", "git", "patch")
     for word in _targets(command):
         path = inside(root, word, folder)
         if path is not None and (is_guard(path) or (path == "." and everything)):

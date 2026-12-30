@@ -378,6 +378,10 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "git checkout HEAD~1 -- tools/check.py",
         "Set-Content .claude\\hooks\\gates.py ''",
         "python -c \"open('tools/check.py','w')\"",
+        "git apply ../fix.patch",
+        "git am ../fix.patch",
+        "git stash pop",
+        "patch -p1 < ../fix.patch",
     ):
         assert project.shell(command) == "ask", command
     for command in (
@@ -386,6 +390,8 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "python tools/check.py",
         "git diff .claude/hooks",
         "ls .githooks 2>&1",
+        "git apply --stat ../fix.patch",
+        "git stash list",
     ):
         assert project.shell(command) == "allow", command
 

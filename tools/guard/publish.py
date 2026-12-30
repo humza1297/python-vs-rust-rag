@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tools.guard import approvals, leaks, personal
 from tools.guard.repo import MAIN, commit_of, decode, git, git_bytes, git_ok
+from tools.guard.repo import branch as current_branch
 
 RECORD, FIELD = "\x1e", "\x1f"
 FORMAT = f"%x1e{'%x1f'.join(('%H', '%an', '%ae', '%cn', '%ce', '%B'))}%x1f"
@@ -123,7 +124,8 @@ def _is_approved(root: Path, item: str, branch: str) -> bool:
         return False
     base, main = str(record["base"]), commit_of(root, "refs/remotes/origin/main")
     if main and main != base:
-        since = [f"^{base}"] if base and commit_of(root, base) else []
+        # Without a base, main did not exist yet. Its first commit was pushed, not merged.
+        since = [f"^{base}"] if commit_of(root, base) else ["--min-parents=1"]
         merged = collect(root, git(root, "rev-list", main, *since).split())
         if item in _personal(root, merged):
             approvals.end_publish_record(root, item, branch)
@@ -173,7 +175,10 @@ def check_push(root: Path, remote: str, lines: list[str]) -> list[str]:
             pushed = collect(root, commits)
             content.texts += pushed.texts
             content.before, content.people = pushed.before, content.people + pushed.people
-        problems += _refusals(root, content, name)
+        owner = name
+        if kind == "heads" and name in MAIN and not commit_of(root, "refs/remotes/origin/main"):
+            owner = current_branch(root) or name  # The first push that creates main belongs to the setup.
+        problems += _refusals(root, content, owner)
         if kind == "heads" and approvals.has_pr(root, name):
             missing = approvals.missing_reviews(root, local)
             if missing:

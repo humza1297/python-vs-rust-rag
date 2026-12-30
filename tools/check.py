@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import ast
 import io
+import json
 import os
 import re
 import shutil
@@ -31,7 +32,9 @@ GUARD_TESTS = ("tests/hooks", "tests/tools")
 KEY_WORD = (
     r"(?:api_?key|access_?key|secret_?key|private_?key|auth_?key|token|secret|password|passwd|credentials?)"
 )
-KEY_NAME = re.compile(rf"(?:^|[_-]){KEY_WORD}$", re.I)
+# Settings of text models that only look like keys, such as pad_token.
+NOT_KEY = r"(?:pad|eos|bos|unk|sep|cls|mask|max)_token"
+KEY_NAME = re.compile(rf"^(?!{NOT_KEY}$)(?:.*[_-])?{KEY_WORD}$", re.I)
 KEY_VARIABLE = re.compile(
     r"(?:^|[^a-z])(?:api)?(?:keys?|token|secrets?|password|passwd|credentials?)(?:[^a-z]|$)", re.I
 )
@@ -179,7 +182,9 @@ def check_secrets(target: Target) -> list[str]:
 
 def _leaves_machine(address: str) -> bool:
     host = address.rpartition("@")[2].lower()
-    return not re.fullmatch(r"(?:127\.0\.0\.1|\[::1\]|[a-z][a-z0-9_-]*)(?::\d+)?", host)
+    return not re.fullmatch(
+        r"(?:127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[a-z][a-z0-9_-]*)(?::\d+)?", host
+    )
 
 
 def check_addresses(target: Target) -> list[str]:
@@ -239,7 +244,7 @@ def _python_keys(tree: ast.AST) -> Iterator[tuple[int, str]]:
 
 
 SETTING = re.compile(
-    rf"(?<![\w-])[\"']?(?:[\w-]*[_-])?{KEY_WORD}[\"']?\s*[:=]\s*([\"']?)([^\s\"',}}]+)", re.I
+    rf"(?<![\w-])[\"']?(?!{NOT_KEY}\b)(?:[\w-]*[_-])?{KEY_WORD}[\"']?\s*[:=]\s*([\"']?)([^\s\"',}}]+)", re.I
 )
 DOCKER_SETTING = re.compile(rf"^\s*(?:ENV|ARG)\s+(?:\w*_)?{KEY_WORD}\s+()(\S+)", re.I)
 
@@ -258,6 +263,24 @@ def _other_keys(name: str, text: str) -> Iterator[tuple[int, str]]:
                 yield number, "contains a key"
 
 
+MAGIC = re.compile(r"^(\s*)(?:[\w, ]+=\s*)?([!%].*)$", re.M)
+
+
+def _notebook_keys(text: str) -> Iterator[tuple[int, str]]:
+    """Check each code cell. Lines for the shell or the notebook itself (! and %) are not Python."""
+    for number, cell in enumerate(json.loads(text)["cells"], 1):
+        if cell["cell_type"] != "code":
+            continue
+        code = "".join(cell["source"])
+        if code.lstrip().startswith("%%"):
+            shell, code = code, ""
+        else:
+            shell = "\n".join(found[2] for found in MAGIC.finditer(code))
+            code = MAGIC.sub(r"\1pass", code)
+        for _, what in [*_other_keys("cell", shell), *_python_keys(ast.parse(code))]:
+            yield number, f"(cell) {what}"
+
+
 def check_keys(target: Target) -> list[str]:
     problems = []
     endings = (".rs", ".yaml", ".yml", ".json", ".toml", ".sh", ".ps1", ".cfg", ".ini")
@@ -270,6 +293,11 @@ def check_keys(target: Target) -> list[str]:
                 found = list(_python_keys(ast.parse(target.text(name))))
             except (SyntaxError, ValueError):
                 found = [(1, "cannot be read as Python")]
+        elif name.lower().endswith(".ipynb"):
+            try:
+                found = list(_notebook_keys(target.text(name)))
+            except (SyntaxError, ValueError, KeyError, TypeError):
+                found = [(1, "cannot be read as a Python notebook")]
         elif name.lower().endswith(endings) or "dockerfile" in name.lower():
             found = list(_other_keys(name, target.text(name)))
         problems += [f"{name}:{line} {what}. Use tools/keystore.py" for line, what in found]

@@ -20,6 +20,8 @@ VARIANTS = [
     "C:/Us" + "ers/josmith/notes",
     "/c/Us" + "ers/josmith/notes",
     "/ho" + "me/josmith/notes",
+    "/mnt/c/Us" + "ers/josmith/notes",
+    "/run/desktop/mnt/host/c/Us" + "ers/josmith/notes",
     "Jo.Smith+x" + "@" + "mail.realcompany.co.uk",
 ]
 EMAIL = PERSONAL["email"]
@@ -240,6 +242,27 @@ def test_approval_covers_one_pr_only(project: Project) -> None:
     assert not push(project)[0], "another branch is another PR"
     project.must("switch", "-q", "feat/m9-example")
     assert push(project)[0]
+
+
+@pytest.mark.requirement("M0-R12")
+def test_the_first_push_of_main_uses_the_approval_of_the_branch_that_set_it_up(project: Project) -> None:
+    project.must("init", "-q", "--bare", "-b", "main", str(project.remote.with_name("new.git")))
+    project.must("remote", "set-url", "origin", "../new.git")
+    project.must("update-ref", "-d", "refs/remotes/origin/main")
+    project.must("config", "user.email", EMAIL)
+    first = project.must("commit-tree", "HEAD^{tree}", "-m", "baseline")
+    project.must("-c", f"core.hooksPath={project.remote}", "branch", "-f", "main", first)
+    project.save("work")
+    refused = project.git("push", "origin", "main")
+    items = set(re.findall(r"PII-[0-9A-F]{6}", refused.out))
+    assert refused.code != 0 and len(items) == 1
+    project.say(f"I approve publishing {items.pop()}")
+    allowed = project.git("push", "origin", "main")
+    assert allowed.code == 0, allowed.out
+    assert push(project)[0], "main's first push is not a merge, so it does not end the approval"
+    project.must("switch", "-q", "-c", "feat/m8-other")
+    project.save("other work")
+    assert not push(project)[0], "another branch still needs its own approval"
 
 
 @pytest.mark.requirement("M0-R12")
