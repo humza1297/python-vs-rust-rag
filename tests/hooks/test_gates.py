@@ -419,6 +419,15 @@ def test_pr_opens_after_all_three_reviews(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R19")
+def test_reviews_can_run_at_the_same_time(project: Project) -> None:
+    def second() -> None:
+        project.review("goal-drift-reviewer", "Verdict: ALIGNED", between=lambda: project.review("tester"))
+
+    project.review("code-reviewer", between=second)
+    assert project.shell(OPEN_PR) == "allow"
+
+
+@pytest.mark.requirement("M0-R19")
 @pytest.mark.parametrize("missing", REVIEWERS)
 def test_every_review_is_needed(project: Project, missing: str) -> None:
     for agent in REVIEWERS:

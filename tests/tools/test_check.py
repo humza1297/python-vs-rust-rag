@@ -166,6 +166,27 @@ def test_no_folder_is_exempt_from_the_secret_scan(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R8")
+def test_no_kind_of_file_is_exempt_from_the_secret_scan(project: Project) -> None:
+    settings = project.path / ".gitleaks.toml"
+    kept = settings.read_text(encoding="utf-8") if settings.exists() else ""
+    names = ("docs/chart.svg", "package-lock.json", "node_modules/x.js", "a.pdf", "lib/site-packages/x.py")
+    for name in names:
+        project.write(name, FAKE_KEYS["github"])
+        project.must("add", "-f", name)
+    project.write(".gitleaks.toml", f"{kept}\n# {FAKE_KEYS['github']}\n")
+    project.must("add", "-A")
+    out = project.git("commit", "-m", "x").out.replace("\\", "/")
+    assert [name for name in (*names, ".gitleaks.toml") if name not in out] == []
+    for name in (*names, ".gitleaks.toml"):
+        project.must("switch", "-q", "-f", "--detach", "main")
+        project.write(name, (kept if name == ".gitleaks.toml" else "") + f"\n# {FAKE_KEYS['github']}\n")
+        project.must("add", "-f", name)
+        project.save("one file")
+        refused = project.git("push", "origin", "HEAD:refs/heads/one-file")
+        assert refused.code != 0 and "secret" in refused.out.lower(), name
+
+
+@pytest.mark.requirement("M0-R8")
 def test_marking_a_secret_as_allowed_does_not_help(project: Project) -> None:
     line = f"key = '{FAKE_KEYS['github']}'"
     assert project.commit("notes.md", f"{line}  # gitleaks:allow\n").code != 0
@@ -325,7 +346,7 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
         "10.0.0.5/",
     ]
     good = ["localhost:11434", "127.0.0.1:8000", "ollama:11434"]
-    kinds = ("py", "yaml", "yml", "rs", "toml", "json", "sh", "ps1", "Dockerfile")
+    kinds = ("py", "yaml", "yml", "rs", "toml", "json", "sh", "ps1", "js", "html", "cfg", "Dockerfile")
     for kind in kinds:
         project.write(
             f"app/good.{kind}", "\n".join([f'U: "{WEB}{x}"' for x in good] + ["https://a.example.com"])
@@ -335,10 +356,12 @@ def test_only_encrypted_addresses_leave_the_machine(project: Project) -> None:
     for kind in kinds:
         for n, address in enumerate([*(WEB + x for x in bad), "HTTP:" + "//api.example.com"]):
             project.write(f"app/bad{n}.{kind}", f'U: "{address}"\n')
+    project.write(".githooks/no-extension", f"#!/bin/sh\ncurl {WEB}api.example.com\n")
     project.write("app/mixed.yaml", f"urls: {WEB}localhost:1 {WEB}api.example.com\n")
     project.write("app/Dockerfile", f"RUN curl {WEB}api.example.com\n")
     result = project.check("addresses")
     assert re.search(r"app.Dockerfile", result.out) and "mixed.yaml" in result.out
+    assert "no-extension" in result.out
     assert result.code != 0 and "good." not in result.out
     assert {f"bad{n}.{k}" for n in range(7) for k in kinds} == set(re.findall(r"bad\d\.\w+", result.out))
 
