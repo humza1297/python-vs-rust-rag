@@ -16,6 +16,18 @@ ACCEPT = (
     "interface, the database and anything to do with speed."
 )
 CODE = "app/main.py"
+PRODUCT = (
+    CODE,
+    "main.py",
+    "src/rag/a.py",
+    "scripts/run.sh",
+    "crate/src/lib.rs",
+    "crate/Cargo.toml",
+    "Dockerfile",
+    "docker-compose.yml",
+    "configs/a.yaml",
+    "data/corpus.jsonl",
+)
 TEST = "tests/test_example.py"
 
 
@@ -28,7 +40,7 @@ def record_dir(project: Project) -> Path:
 
 @pytest.mark.requirement("M0-R3")
 def test_nothing_is_built_before_acceptance(project: Project) -> None:
-    for name in (CODE, TEST, "Dockerfile", "configs/a.yaml", "crate/src/lib.rs"):
+    for name in (TEST, *PRODUCT):
         assert project.edit(name) == "deny", name
     for name in ("milestones/M9.md", "decisions.md", "CLAUDE.md", "README.md"):
         assert project.edit(name) == "allow", name
@@ -211,7 +223,7 @@ def test_reading_and_testing_the_recorders_is_allowed(project: Project) -> None:
 def test_code_waits_for_reviewed_tests(project: Project) -> None:
     project.say(ACCEPT)
     assert project.edit(TEST) == "allow"
-    for name in (CODE, "crate/src/lib.rs", "Dockerfile", "configs/a.yaml"):
+    for name in PRODUCT:
         assert project.edit(name) == "deny", name
     project.review("test-reviewer", "One bad test.\n\nVerdict: FAIL")
     assert project.edit(CODE) == "deny"
@@ -220,12 +232,14 @@ def test_code_waits_for_reviewed_tests(project: Project) -> None:
     project.review("test-reviewer", "To pass, the last line must be Verdict: PASS\n\nVerdict: FAIL")
     assert project.edit(CODE) == "deny", "only the final verdict counts"
     project.review("test-reviewer", "All covered.\n\nVerdict: PASS")
-    assert project.edit(CODE) == "allow"
+    assert {name: project.edit(name) for name in PRODUCT} == dict.fromkeys(PRODUCT, "allow")
+    project.review("test-reviewer", "Missed something.\n\nVerdict: FAIL")
+    assert project.edit(CODE) == "deny", "a later failure cancels an earlier pass"
 
 
 @pytest.mark.requirement("M0-R6")
 @pytest.mark.parametrize(
-    "changed", ["milestones/M9.md", TEST, "tests/conftest.py", "tests/unit/test_more.py"]
+    "changed", ["milestones/M9.md", TEST, "tests/conftest.py", "tests/unit/test_more.py", "tests/data/x.json"]
 )
 def test_changing_tests_or_requirements_needs_a_new_review(project: Project, changed: str) -> None:
     project.say(ACCEPT)
@@ -480,6 +494,15 @@ def test_expected_failures_cannot_hide_in_the_tests(project: Project) -> None:
     for text in hiding:
         project.write(TEST, text)
         assert project.check("pending", ci=True).code != 0, text
+    project.write(TEST, TEST_FILE.replace("import pytest\n", 'import pytest\n\npytest.importorskip("x")\n'))
+    assert project.check("pending", ci=True).code != 0
+    project.write(TEST, "import unittest\n" + with_marker("@unittest.skip('later')"))
+    assert project.check("pending", ci=True).code != 0
+    project.write(TEST, TEST_FILE)
+    helper = project.write("tests/unit/conftest.py", "import pytest\n\nLATER = pytest.mark.xfail\n")
+    assert project.check("pending", ci=True).code != 0
+    helper.unlink()
+    project.write(TEST, with_marker("@pytest.mark.xfail"))
     project.save("hidden")
     ready(project)
     assert project.shell(OPEN_PR) == "deny"

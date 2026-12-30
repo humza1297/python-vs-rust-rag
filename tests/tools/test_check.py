@@ -153,6 +153,13 @@ def test_marking_a_secret_as_allowed_does_not_help(project: Project) -> None:
     project.write(".gitleaksignore", "notes.md:github-pat:1\n")
     project.must("add", "-A")
     assert project.git("commit", "-m", "x").code != 0, "the ignore file itself is refused"
+    project.write("notes.md", f"{line}  # gitleaks:allow\n")
+    project.save("committed without the hook")
+    commit = project.must("rev-parse", "HEAD")
+    project.write(".gitleaksignore", f"{commit}:notes.md:github-pat:1\nnotes.md:github-pat:1\n")
+    project.save("and listed as ignored")
+    refused = project.git("push", "origin", "HEAD")
+    assert refused.code != 0 and "secret" in refused.out.lower()
 
 
 @pytest.mark.requirement("M0-R8")
@@ -232,6 +239,18 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/bad0.rs", 'use std::env;\nlet k = env::var("API_KEY");\n')
     result = project.check("keys")
     assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(10)}
+
+
+@pytest.mark.requirement("M0-R9")
+@pytest.mark.requirement("M0-R10")
+def test_keys_and_addresses_are_checked_wherever_new_code_is(project: Project) -> None:
+    folders = ("src", "src/rag_sandbox", "scripts", "tools", "tests", ".claude/hooks")
+    for folder in folders:
+        text = f'import os\nK = os.getenv("API_KEY")\nU = "{WEB}api.example.com"\n'
+        project.write(f"{folder}/fresh.py", text)
+    for name in ("keys", "addresses"):
+        found = project.check(name).out.replace("\\", "/")
+        assert [f for f in folders if f"{f}/fresh.py" not in found] == [], name
 
 
 @pytest.mark.requirement("M0-R9")

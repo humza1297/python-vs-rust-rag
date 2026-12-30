@@ -109,9 +109,16 @@ class Project:
             "-c", f"core.hooksPath={self.remote}", "commit", "-q", "--allow-empty", "-m", message, *options
         )
 
-    def merge_on_github(self) -> None:
+    def merge_on_github(self, how: str = "fast-forward") -> None:
         """The user merges this branch's pull request on GitHub, and this machine hears about it."""
-        self.must("--git-dir", str(self.remote), "fetch", "-q", str(self.path), "HEAD:main")
+        parents = {"fast-forward": [], "merge": ["origin/main", "HEAD"], "squash": ["origin/main"]}[how]
+        commit = self.must("rev-parse", "HEAD")
+        if parents:
+            links = [arg for parent in parents for arg in ("-p", parent)]
+            commit = self.must("commit-tree", "HEAD^{tree}", *links, "-m", "Merge the pull request")
+        self.must("update-ref", "refs/on-github", commit)
+        self.must("--git-dir", str(self.remote), "fetch", "-q", str(self.path), "refs/on-github:main")
+        self.must("update-ref", "-d", "refs/on-github")
         self.must("fetch", "-q", "origin")
 
     def merge_with_conflict(self, resolution: str) -> None:

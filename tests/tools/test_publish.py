@@ -225,15 +225,28 @@ def test_approval_covers_one_pr_only(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R12")
-def test_approval_ends_when_the_pr_is_merged(project: Project) -> None:
+@pytest.mark.parametrize("how", ["merge", "squash", "fast-forward"])
+def test_approval_ends_when_the_pr_is_merged(project: Project, how: str) -> None:
     project.write("notes.md", EMAIL)
     project.save("notes")
     project.say(f"I approve publishing {push(project)[1][0]}")
     assert push(project)[0]
-    project.merge_on_github()
+    project.merge_on_github(how)
     project.write("other.md", EMAIL)
     project.save("the next PR from the same branch")
     assert not push(project)[0]
+
+
+@pytest.mark.requirement("M0-R12")
+def test_a_refused_pr_text_says_what_to_approve(project: Project) -> None:
+    ready(project)
+    command = f"gh pr create --title M9 --body 'Ask {EMAIL}'"
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    refused = project.hook("gates.py", hook_event_name="PreToolUse", **payload)
+    items = re.findall(r"PII-[0-9A-F]{6}", refused.out)
+    assert refused.decision == "deny" and items
+    project.say(f"I approve publishing {items[0]}")
+    assert project.shell(command) == "allow"
 
 
 @pytest.mark.requirement("M0-R12")
