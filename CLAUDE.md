@@ -3,12 +3,14 @@
 ## Goal
 Give an honest, public answer to **"Is Rust worth it for a real RAG system?"** "No, just use Python" is a good result. This is a learning project, not a product.
 
+The second purpose is to show how well this guardrails-first way of working does. What the research found is in [RESEARCH_REPORT.md](RESEARCH_REPORT.md), and what the guardrails and agents caught, missed and cost is in [METHOD_REPORT.md](METHOD_REPORT.md).
+
 | Topic | Agreed |
 |---|---|
 | Versions compared | 1) Pure Python, 2) Python with ready-made fast libraries, 3) Python with custom Rust for the slow parts only |
-| Rust is worth it if | Full answers arrive at least 20% faster, **or** one machine handles at least twice the users, with no drop in accuracy |
+| Rust is worth it if | Full answers take at least 20% less time (10 seconds becomes 8), **or** one machine handles at least twice the users, with no drop in accuracy |
 | Priorities | Accuracy, then speed, then security |
-| Fair comparison | Same data, settings, models and container for all three |
+| Fair comparison | Same data, settings, container and free, open model for all three. No paid online models |
 | Refusals | Refusing is right if the question is dangerous or the answer is not in the documents. It is wrong if the answer is there. Each case is scored separately |
 
 ## What this project handles
@@ -31,6 +33,8 @@ Every check and review must fit this list. A risk that cannot occur here is not 
 | M4 | Ready-made fast libraries version | Same tests pass, results compared |
 | M5 | Custom Rust version | Same tests pass, results compared |
 | M6 | Security tests and final answer | The final report says whether Rust passed the mark |
+
+**Update `METHOD_REPORT.md` in every milestone:** each problem, what caught it, what slipped through, and where a hook or agent cost more than it helped. Name the Claude model that did the work.
 
 Each milestone follows the `milestone-start` skill: requirements, the user's acceptance in their own words, tests, test review, code, reviews, pull request.
 
