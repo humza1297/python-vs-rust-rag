@@ -233,6 +233,24 @@ def test_anything_less_than_the_phrase_and_id_is_refused(project: Project) -> No
 
 
 @pytest.mark.requirement("M0-R12")
+def test_an_id_typed_without_its_hyphen_still_counts(project: Project) -> None:
+    project.write("notes.md", EMAIL)
+    project.save("notes")
+    item = push(project)[1][0]
+    project.say(f"I approve publishing {item.replace('-', ' ')}.")
+    assert push(project)[0]
+
+
+@pytest.mark.requirement("M0-R12")
+def test_the_user_hears_when_an_approval_was_not_recorded(project: Project) -> None:
+    for message in ("I approve publishing", "I approve publishing PII-12", "I approve publishing it."):
+        said = project.hook("record_prompt.py", hook_event_name="UserPromptSubmit", prompt=message)
+        assert "NOT" in said.out, message
+    said = project.hook("record_prompt.py", hook_event_name="UserPromptSubmit", prompt="What is next?")
+    assert "NOT" not in said.out
+
+
+@pytest.mark.requirement("M0-R12")
 def test_approval_covers_one_pr_only(project: Project) -> None:
     project.write("notes.md", EMAIL)
     project.save("notes")

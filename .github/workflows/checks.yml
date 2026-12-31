@@ -46,7 +46,7 @@ jobs:
           curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
           echo "${SHA256}  ${file}" | sha256sum --check
           case "$file" in
-            *.zip) unzip -q "$file" ;;
+            *.zip) 7z x -y "$file" > /dev/null ;; # GitHub's Windows machines have no unzip.
             *) tar -xzf "$file" ;;
           esac
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"

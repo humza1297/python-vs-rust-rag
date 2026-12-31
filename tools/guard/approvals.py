@@ -117,14 +117,17 @@ def record_message(root: Path, message: str) -> list[str]:
         else:
             _save(root, f"milestone-{number}", {"agreed": agreed, "at": time.time()})
             notes.append(f"Milestone {number} is recorded as accepted. Check that the explanation is right.")
-    for found in re.finditer(r"\bI approve publishing (PII-[0-9A-F]{6})\b", text, re.I):
+    approvals = list(re.finditer(r"\bI approve publishing PII[- ]?([0-9A-F]{6})\b", text, re.I))
+    if not approvals and re.search(r"\bI approve publishing\b", text, re.I):
+        notes.append("Publishing was NOT approved: the message has no complete item ID.")
+    for found in approvals:
+        item, name = f"PII-{found[1].upper()}", branch(root)
         if _stated(text, found):
-            item, name = found[1].upper(), branch(root)
             record = {"base": commit_of(root, "refs/remotes/origin/main"), "at": time.time()}
             _save(root, f"publish-{_key(name)}-{item}", record)
             notes.append(f"Publishing {item} is approved for the pull request of {name}.")
         else:
-            notes.append(f"{found[1].upper()} was NOT approved: the message is not a plain approval.")
+            notes.append(f"{item} was NOT approved: the message is not a plain approval.")
     return notes
 
 

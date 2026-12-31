@@ -354,6 +354,7 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/bad1.rs", 'let k = std::env::var("API_KEY");\n')
     project.write("app/bad2.yaml", "api_key: abcdef\n")
     project.write("app/bad3.Dockerfile", "ENV HF_TOKEN=abcdef\n")
+    project.write("app/spaced.Dockerfile", "ENV HF_TOKEN abcdef\n")
     project.write("app/bad4.py", 'connect(api_key="abcdef")\n')
     project.write("app/bad5.json", '{"client_secret": "abcdef"}\n')
     project.write("app/bad6.toml", 'password = "abcdef"\n')
@@ -363,6 +364,7 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
     project.write("app/bad0.rs", 'use std::env;\nlet k = env::var("API_KEY");\n')
     result = project.check("keys")
     assert set(re.findall(r"bad\d", result.out)) == {f"bad{n}" for n in range(10)}
+    assert "spaced.Dockerfile" in result.out
 
 
 @pytest.mark.requirement("M0-R9")
