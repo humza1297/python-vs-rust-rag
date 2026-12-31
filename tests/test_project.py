@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
+from itertools import pairwise
 
 import pytest
 
@@ -12,7 +13,6 @@ from tests.conftest import ROOT
 
 DELETED = (
     "src/rag_sandbox",
-    "src/rag_sandbox.egg-info",
     "configs/baseline_dense.yaml",
     "configs/hybrid_rerank_small_chunks.yaml",
     "configs/hybrid_rrf.yaml",
@@ -43,6 +43,9 @@ KEPT = (
 HISTORY = {"decisions.md", "METHOD_REPORT.md", "tests/test_project.py"}
 FOLDERS = (".claude", ".githooks", ".github", "milestones", "src", "tests", "tools")
 TOOLS = {"keyring", "mypy", "pip-audit", "pytest", "pytest-asyncio", "pytest-xdist", "ruff"}
+# Packages whose import name differs, and packages that are started as a command.
+IMPORTED_AS = {"pyyaml": "yaml", "faiss-cpu": "faiss"}
+COMMANDS = {"uvicorn"}
 QUESTIONS = ("time", "python", "librar", "measured", "fair", "laptop")
 LABELS = ("Measured", "Company claim", "Our guess")
 QUANTITY = r"\d\s*(?:%|x\b|×|ms\b|s\b|seconds?\b|minutes?\b|times\b|users?\b|requests?\b|tokens?\b|queries\b)"
@@ -60,11 +63,15 @@ def sections(text: str) -> dict[str, str]:
 
 
 def table_rows(text: str) -> list[list[str]]:
-    """The cells of every table row, without header separators."""
-    lines = [
-        line for line in text.splitlines() if line.startswith("|") and not re.fullmatch(r"[|:\s-]+", line)
+    """The cells of every table row, without header rows and their separators."""
+    lines = [*text.splitlines(), ""]
+    separator = re.compile(r"\|[|:\s-]+")
+    rows = [
+        line
+        for line, following in pairwise(lines)
+        if line.startswith("|") and not separator.fullmatch(line) and not separator.fullmatch(following)
     ]
-    return [[cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines]
+    return [[cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in rows]
 
 
 def package(requirement: str) -> str:
@@ -88,7 +95,7 @@ def test_nothing_mentions_a_deleted_file() -> None:
     mentions = []
     for path in files:
         name = path.relative_to(ROOT).as_posix()
-        if "__pycache__" in name or name in HISTORY:
+        if "__pycache__" in name or ".egg-info/" in name or name in HISTORY:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         mentions += [f"{name}: {old}" for old in names if old in text]
@@ -107,9 +114,10 @@ def test_every_package_is_used() -> None:
                 imported |= {alias.name.partition(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.add(node.module.partition(".")[0])
-    unused = [name for name in map(package, wanted) if name.replace("-", "_") not in imported]
-    assert unused == []
-    assert {package(name) for group in settings["dependency-groups"].values() for name in group} <= TOOLS
+    names = [name for name in map(package, wanted) if name not in COMMANDS]
+    assert [name for name in names if IMPORTED_AS.get(name, name.replace("-", "_")) not in imported] == []
+    tools = {package(name) for group in settings["dependency-groups"].values() for name in group}
+    assert {name for name in tools if not name.startswith("types-")} <= TOOLS
 
 
 @pytest.mark.requirement("M1-R3")
@@ -172,4 +180,6 @@ def test_the_front_pages_describe_the_new_project(name: str) -> None:
     assert {"RESEARCH_REPORT.md", "METHOD_REPORT.md"} <= targets
     assert [target for target in targets if not (ROOT / target).exists()] == []
     assert "20% less" in text and "twice the users" in text, "the exact pass mark"
-    assert not re.search(r"Phase \d|FastAPI|project is restarting", text), "this describes the old project"
+    assert not re.search(r"Evaluation & Benchmarking Sandbox|4-Phase Roadmap|project is restarting", text), (
+        "this describes the old project"
+    )

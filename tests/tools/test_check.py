@@ -370,7 +370,7 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
 @pytest.mark.requirement("M0-R9")
 @pytest.mark.requirement("M0-R10")
 def test_keys_and_addresses_are_checked_wherever_new_code_is(project: Project) -> None:
-    folders = ("src", "src/rag_sandbox", "scripts", "tools", "tests", ".claude/hooks")
+    folders = ("src", "src/rag_app", "scripts", "tools", "tests", ".claude/hooks")
     for folder in folders:
         text = f'import os\nK = os.getenv("API_KEY")\nU = "{WEB}api.example.com"\n'
         project.write(f"{folder}/fresh.py", text)
@@ -488,7 +488,7 @@ def test_new_code_is_checked_wherever_it_is(project: Project) -> None:
     for name in (
         "app/main.py",
         "src/new.py",
-        "src/rag_sandbox/new.py",
+        "src/rag_app/new.py",
         ".claude/hooks/new.py",
         "scripts/new.py",
         "tests/test_new.py",
