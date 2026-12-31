@@ -59,7 +59,7 @@ The author of BM25S ran the first two tests, so we will repeat them. The blog us
 
 Document counts: [SciFact](https://huggingface.co/datasets/allenai/scifact) and [BEIR](https://ar5iv.labs.arxiv.org/html/2104.08663).
 
-**Other choices:** The same blog recommends [FAISS](https://dadops-site.pages.dev/blog/vector-search-benchmarks/index.html) above 50,000 documents. We start with NumPy because even 30 ms is tiny next to the model's seconds. [Tantivy](https://github.com/quickwit-oss/tantivy-py) is keyword search written in Rust that Python can call. So teams can often use Rust without writing any.
+**Other choices:** The same blog recommends [FAISS](https://dadops-site.pages.dev/blog/vector-search-benchmarks/index.html) above 50,000 documents. We start with NumPy because even 30 ms would be tiny next to the model's seconds (our guess). [Tantivy](https://github.com/quickwit-oss/tantivy-py) is keyword search written in Rust that Python can call. So teams can often use Rust without writing any.
 
 ## 4. What have others measured?
 
@@ -80,7 +80,7 @@ These are our guesses, with the calculation under "Technical details".
 
 | System | Compared with | 20% less waiting | Twice the users |
 |---|---|---|---|
-| Small: 5,000 documents, 10 people | Pure Python | Unlikely | Unlikely |
+| Small: 5,000 documents, 10 people | Pure Python | Uncertain | Unlikely |
 | Small: 5,000 documents, 10 people | Fast libraries | Very unlikely | Very unlikely |
 | Large: 100,000 documents, 100 people | Pure Python | **Likely** | **Likely** with a stronger graphics card, uncertain on this laptop |
 | Large: 100,000 documents, 100 people | Fast libraries | Very unlikely | Very unlikely |
@@ -134,9 +134,23 @@ One question asked alone. Every row is an assumption for M2 to replace. The keyw
 | **Part that Rust could remove** | 0.42 s (9%) | 0.012 s (0.3%) | 8.1 s (65%) | 0.016 s (0.4%) | Our guess |
 
 - **Keyword search:** one query takes 1 ÷ 47.6 s in the older library and 1 ÷ 952.9 s in BM25S for the small system. For the large one, 1 ÷ 4.46 s and 1 ÷ 507 s at 57,638 documents, multiplied by 100,000 ÷ 57,638.
-- **Search by meaning:** 768 numbers per document at 0.1 microseconds each in plain Python (our guess). For NumPy we use the blog's 0.3 ms at 10,000 documents, rounded up to 0.001 s, and 3.1 ms at 100,000. Those times are doubtful: at ten times slower (31 ms), Rust could remove about 0.044 s from the large system with libraries, or 1%.
-- **20% less waiting:** with 4.32 s of model work, the other parts must take at least 1.08 s before removing all of them saves 20%. Only the large pure Python system is above that.
+- **Search by meaning:** 768 numbers per document at 0.1 microseconds each in plain Python (our guess). For NumPy we use 0.3 ms at 10,000 documents, rounded up to 0.001 s, and 3.1 ms at 100,000 (measured, but doubtful, [DadOps blog](https://dadops-site.pages.dev/blog/vector-search-benchmarks/index.html)). Even at ten times slower (31 ms), Rust could remove about 0.044 s from the large system with libraries, or 1%.
+- **20% less waiting, one question alone:** with 4.32 s of model work, the other parts must take at least 1.08 s before removing all of them saves 20%. Only the large pure Python system is above that.
 - The older keyword library, `rank-bm25`, uses NumPy itself. Our plain Python version may be slower than this table says.
+
+**20% less waiting with many people.** Everyone asks at the same moment, which is the worst case. The model takes 4.3 s per question. One Python process does the other work, and we assume Rust removes all of it.
+
+| System | Average wait without that work | Saved if searches run in turn | Saved if searches share the time | Label |
+|---|---|---|---|---|
+| Small, 10 people, pure Python, model answers one at a time | 23.6 s | 2% | 15% | Our guess |
+| Small, 10 people, pure Python, model answers two at a time | 12.9 s | 5% | 25% | Our guess |
+| Large, 100 people, pure Python, model answers one at a time | 217 s | 47% | 79% | Our guess |
+| Large, 100 people, pure Python, model answers two at a time | 110 s | 73% | 88% | Our guess |
+| Small or large, libraries, either way | 12.9 to 217 s | under 1% | under 2% | Our guess |
+
+- **In turn:** the model starts on the first question while Python searches for the next.
+- **Sharing the time:** all searches run together in one process, so they all finish late. Ten searches of 0.42 s finish after 4.2 s.
+- The small pure Python system crosses 20% only in one of these cases, so its verdict is "Uncertain". If people ask at different moments, the saving is closer to that of one question alone.
 
 **Twice the users.** The slowest stage sets the limit:
 
