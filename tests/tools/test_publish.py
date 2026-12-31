@@ -242,6 +242,32 @@ def test_an_id_typed_without_its_hyphen_still_counts(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R12")
+def test_talking_about_the_phrase_is_not_an_approval(project: Project) -> None:
+    project.write("notes.md", EMAIL)
+    project.save("notes")
+    phrase = f"I approve publishing {push(project)[1][0]}"
+    for message in (
+        f'what does "{phrase}" mean',
+        f'The hook told me to type "{phrase}", explain that first',
+        f"why do I have to type {phrase} every time",
+        f'"{phrase}" what does that mean',
+        f"{phrase} is what you want me to type",
+    ):
+        project.say(message)
+        assert not push(project)[0], message
+
+
+@pytest.mark.requirement("M0-R12")
+@pytest.mark.parametrize("wording", ["Yeah, okay, {}", '"{}"', "What is next?\n{} and go ahead", "Ok {}."])
+def test_a_plain_approval_counts_however_it_is_typed(project: Project, wording: str) -> None:
+    project.write("notes.md", f"{EMAIL}\n{PERSONAL['home folder']}\n")
+    project.save("notes")
+    first, second = sorted(set(push(project)[1]))
+    project.say(wording.format(f"I approve publishing {first} and I approve publishing {second}"))
+    assert push(project)[0]
+
+
+@pytest.mark.requirement("M0-R12")
 def test_the_user_hears_when_an_approval_was_not_recorded(project: Project) -> None:
     for message in ("I approve publishing", "I approve publishing PII-12", "I approve publishing it."):
         said = project.hook("record_prompt.py", hook_event_name="UserPromptSubmit", prompt=message)
