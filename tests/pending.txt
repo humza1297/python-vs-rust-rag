@@ -1,0 +1,2 @@
+# Requirements whose code is not written yet. Their tests are expected to fail.
+# A pull request cannot open until this list is empty.

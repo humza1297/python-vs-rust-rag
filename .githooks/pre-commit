@@ -1,0 +1,10 @@
+#!/bin/sh
+# Refuse commits on main, then check exactly what is staged. The very first commit is allowed.
+branch=$(git symbolic-ref --quiet --short HEAD)
+case "$branch" in
+  main|master)
+    git rev-parse --verify --quiet HEAD >/dev/null || exit 0
+    echo "BLOCKED: nothing is added to $branch directly. Create a branch and open a pull request." >&2
+    exit 1 ;;
+esac
+exec "$(dirname "$0")/run-check" pre-commit

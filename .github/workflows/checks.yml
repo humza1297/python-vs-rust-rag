@@ -1,0 +1,56 @@
+# Repeats every check on a clean machine. A pull request cannot be merged until this passes.
+name: checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: checks
+            os: ubuntu-latest
+            gitleaks: linux_x64.tar.gz
+            sha256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          - name: checks-windows
+            os: windows-latest
+            gitleaks: windows_x64.zip
+            sha256: d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The secret scan reads every commit.
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          BUILD: ${{ matrix.gitleaks }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          file="gitleaks_${VERSION}_${BUILD}"
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          cd "$RUNNER_TEMP/gitleaks"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
+          echo "${SHA256}  ${file}" | sha256sum --check
+          case "$file" in
+            *.zip) 7z x -y "$file" > /dev/null ;; # GitHub's Windows machines have no unzip.
+            *) tar -xzf "$file" ;;
+          esac
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+      - name: Install the locked packages
+        run: uv sync --frozen
+      - name: Run every check
+        run: uv run --frozen python tools/check.py --ci

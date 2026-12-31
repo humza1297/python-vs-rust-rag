@@ -1,0 +1,3 @@
+#!/bin/sh
+# Check every branch and tag that is about to be published. The list arrives on standard input.
+exec "$(dirname "$0")/run-check" pre-push "$1"

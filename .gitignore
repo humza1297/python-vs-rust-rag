@@ -11,3 +11,4 @@ target/
 results/*.json
 data/beir_scifact/
 .env
+.claude/settings.local.json
