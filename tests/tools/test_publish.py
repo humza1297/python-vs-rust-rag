@@ -203,9 +203,11 @@ def test_approving_the_exact_item_unlocks_only_that_item(project: Project) -> No
     pushed, items = push(project)
     assert not pushed and len(set(items)) == 2
     project.say(f"I approve publishing {items[0]}, but not {items[1]}")
+    assert not push(project)[0], "an approval mixed with anything else is not clear enough"
+    project.say(f"I approve publishing {items[0]}")
     pushed, left = push(project)
     assert not pushed and set(left) == set(items) - {items[0]}
-    project.say(f"i approve publishing {left[0].lower()}, it is needed for the contact page")
+    project.say(f"i approve publishing {left[0].lower()}")
     assert push(project)[0]
 
 
@@ -242,28 +244,35 @@ def test_an_id_typed_without_its_hyphen_still_counts(project: Project) -> None:
 
 
 @pytest.mark.requirement("M0-R12")
-def test_talking_about_the_phrase_is_not_an_approval(project: Project) -> None:
+def test_an_approval_must_be_a_message_of_its_own(project: Project) -> None:
     project.write("notes.md", EMAIL)
     project.save("notes")
     phrase = f"I approve publishing {push(project)[1][0]}"
     for message in (
         f'what does "{phrase}" mean',
-        f'The hook told me to type "{phrase}", explain that first',
-        f"why do I have to type {phrase} every time",
         f'"{phrase}" what does that mean',
-        f"{phrase} is what you want me to type",
+        f"{phrase} what does that mean",
+        f"why do I have to type {phrase} every time",
+        f"do {phrase}",
+        f"so do {phrase} or not",
+        f"the hook says\n{phrase}\nwhat does that mean",
+        f"What is next?\n{phrase}",
+        f"{phrase}, it is needed for the contact page",
     ):
-        project.say(message)
-        assert not push(project)[0], message
+        said = project.hook("record_prompt.py", hook_event_name="UserPromptSubmit", prompt=message)
+        assert "NOT approved" in said.out and "message of its own" in said.out, message
+    assert not push(project)[0]
 
 
 @pytest.mark.requirement("M0-R12")
-@pytest.mark.parametrize("wording", ["Yeah, okay, {}", '"{}"', "What is next?\n{} and go ahead", "Ok {}."])
+@pytest.mark.parametrize(
+    "wording", ["Yeah, okay, {} and {}.", '"{}"\n"{}"', "{}\r\n{}", "Yes please. {}. {}"]
+)
 def test_a_plain_approval_counts_however_it_is_typed(project: Project, wording: str) -> None:
     project.write("notes.md", f"{EMAIL}\n{PERSONAL['home folder']}\n")
     project.save("notes")
-    first, second = sorted(set(push(project)[1]))
-    project.say(wording.format(f"I approve publishing {first} and I approve publishing {second}"))
+    items = sorted(set(push(project)[1]))
+    project.say(wording.format(*(f"I approve publishing {item}" for item in items)))
     assert push(project)[0]
 
 

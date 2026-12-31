@@ -146,7 +146,7 @@ def _refusals(root: Path, content: Content, branch: str) -> list[str]:
     if private:
         problems.append(
             f"Remove the personal data, or ask the user. Only the user can allow an item for {branch}, "
-            'by typing "I approve publishing" followed by its ID.'
+            'by typing "I approve publishing" followed by its ID, as a message of its own.'
         )
     return problems
 

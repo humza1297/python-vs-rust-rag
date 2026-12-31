@@ -49,26 +49,8 @@ CONDITION = (
 NEGATION = r"\b(?:not|never|cannot|no longer|refuse|\w+n['\u2019]t|dont|cant|wont)\b"
 MIN_EXPLANATION = 25
 APPROVAL = r"\bI approve publishing PII[- ]?([0-9A-F]{6})\b"
-# The only words that may come before an approval in its sentence.
-LEAD_IN = {
-    "yes",
-    "yeah",
-    "yep",
-    "ok",
-    "okay",
-    "sure",
-    "and",
-    "also",
-    "so",
-    "then",
-    "now",
-    "please",
-    "go",
-    "ahead",
-    "do",
-    "it",
-}
-QUOTE = "[\"'`\u201c\u201d\u2018\u2019]"
+# The only other words a message that approves publishing may contain.
+FILLER = {"yes", "yeah", "yep", "ok", "okay", "and", "also", "please", "thanks"}
 
 
 def folder(root: Path) -> Path:
@@ -104,26 +86,18 @@ def own_words(message: str) -> str:
     return re.sub(r"^\s*>.*$", "", message, flags=re.M)
 
 
-def _around(text: str, phrase: re.Match[str]) -> tuple[str, str]:
-    """The rest of the sentence before and after the phrase."""
-    start = max(text.rfind(mark, 0, phrase.start()) for mark in ".!?\n") + 1
-    return text[start : phrase.start()], re.split(r"[.!?\n]", text[phrase.end() :])[0]
-
-
-def _is_said(text: str, phrase: re.Match[str]) -> bool:
-    """True if the user gives this approval. False if the sentence only talks about the phrase."""
-    before, after = (re.sub(APPROVAL, " ", part, flags=re.I) for part in _around(text, phrase))
-    if not set(re.findall(r"\w+", before.lower())) <= LEAD_IN:
-        return False
-    following = re.findall(r"\w+", after.lower())
-    quoted = re.search(rf"{QUOTE}\s*$", before) and re.match(rf"\s*{QUOTE}", after)
-    return set(following) <= LEAD_IN if quoted else following[:1] not in (["is"], ["means"], ["mean"])
+def _only_approves(text: str) -> bool:
+    """True if the message holds nothing but approvals. Guessing at other words let questions through."""
+    rest = re.sub(APPROVAL, " ", text, flags=re.I)
+    return "?" not in rest and set(re.findall(r"\w+", rest.lower())) <= FILLER
 
 
 def _stated(text: str, phrase: re.Match[str]) -> bool:
     """True if the phrase is a plain statement: no question, no condition, no negation."""
-    before, after = _around(text, phrase)
-    end = text[phrase.end() + len(after) :]
+    start = max(text.rfind(mark, 0, phrase.start()) for mark in ".!?\n") + 1
+    end = re.search(r"[.!?\n]|$", text[phrase.end() :])
+    before = text[start : phrase.start()]
+    after = text[phrase.end() : phrase.end() + (end.start() if end else 0)]
     clause, _, rest = after.partition(",")
     return not (
         (end and end[0] == "?")
@@ -157,12 +131,15 @@ def record_message(root: Path, message: str) -> list[str]:
         notes.append("Publishing was NOT approved: the message has no complete item ID.")
     for found in approvals:
         item, name = f"PII-{found[1].upper()}", branch(root)
-        if _stated(text, found) and _is_said(text, found):
+        if _only_approves(text):
             record = {"base": commit_of(root, "refs/remotes/origin/main"), "at": time.time()}
             _save(root, f"publish-{_key(name)}-{item}", record)
             notes.append(f"Publishing {item} is approved for the pull request of {name}.")
         else:
-            notes.append(f"{item} was NOT approved: the message is not a plain approval.")
+            notes.append(
+                f"{item} was NOT approved: the message says something else too. If the user meant to "
+                "approve it, ask them to send the phrase again as a message of its own."
+            )
     return notes
 
 
