@@ -246,7 +246,7 @@ def _python_keys(tree: ast.AST) -> Iterator[tuple[int, str]]:
 SETTING = re.compile(
     rf"(?<![\w-])[\"']?(?!{NOT_KEY}\b)(?:[\w-]*[_-])?{KEY_WORD}[\"']?\s*[:=]\s*([\"']?)([^\s\"',}}]+)", re.I
 )
-DOCKER_SETTING = re.compile(rf"^\s*(?:ENV|ARG)\s+(?:\w*_)?{KEY_WORD}\s+()(\S+)", re.I)
+DOCKER_SETTING = re.compile(rf"^\s*(?:ENV|ARG)\s+(?!{NOT_KEY}\b)(?:\w*_)?{KEY_WORD}\s+()(\S+)", re.I)
 
 
 def _other_keys(name: str, text: str) -> Iterator[tuple[int, str]]:
@@ -263,7 +263,9 @@ def _other_keys(name: str, text: str) -> Iterator[tuple[int, str]]:
                 yield number, "contains a key"
 
 
-MAGIC = re.compile(r"^(\s*)(?:[\w, ]+=\s*)?([!%].*)$", re.M)
+# A line for the shell (!) or the notebook (%), with the lines a backslash joins to it.
+MAGIC = re.compile(r"^([ \t]*)(?:[\w, ]+=[ \t]*)?((?:!(?!=)|%(?=[a-zA-Z]))(?:.*\\\n)*.*)$", re.M)
+PYTHON_CELL = re.compile(r"\A\s*%%(?:time|timeit|capture|prun)\b.*")
 
 
 def _notebook_keys(text: str) -> Iterator[tuple[int, str]]:
@@ -271,12 +273,13 @@ def _notebook_keys(text: str) -> Iterator[tuple[int, str]]:
     for number, cell in enumerate(json.loads(text)["cells"], 1):
         if cell["cell_type"] != "code":
             continue
-        code = "".join(cell["source"])
+        code = PYTHON_CELL.sub("", "".join(cell["source"]), count=1)
         if code.lstrip().startswith("%%"):
             shell, code = code, ""
         else:
             shell = "\n".join(found[2] for found in MAGIC.finditer(code))
             code = MAGIC.sub(r"\1pass", code)
+        shell = re.sub(r"^\s*%env\s+(\w+)[ \t]+", r"\1=", shell, flags=re.M)
         for _, what in [*_other_keys("cell", shell), *_python_keys(ast.parse(code))]:
             yield number, f"(cell) {what}"
 

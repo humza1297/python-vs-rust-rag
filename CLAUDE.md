@@ -54,7 +54,8 @@ A checkpoint is a piece of work that can be verified by running it.
 - After each one, run the `checkpoint-review` skill before starting the next.
 - Run it again before opening a milestone PR.
 - `finding-judge` checks every finding against "What this project handles" before anything is fixed.
-- One full review, then one check of the fixes. If something important is still open after that, ask the user instead of starting another round.
+- One full review, then as many checks of the fixes as are needed. Each check covers only the fixes and has to make sense for this project.
+- If the rounds keep finding new problems instead of finishing, stop and fix the cause, as with the 14 test reviews of M0 (D-044).
 
 ## Decisions
 - Record every decision in `decisions.md` when it is made, whether the user or Claude made it.

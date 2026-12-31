@@ -309,6 +309,9 @@ def test_keys_in_notebooks_fail(project: Project) -> None:
         "%%bash\nif true; then ls; fi\n",
     ]
     project.write("app/good.ipynb", notebook(*colab, 'import os\nP = os.getenv("PORT")\n'))
+    more = "%%time\nimport os\nP = os.getenv('PORT')\n"
+    split = "!pip install -q x \\\n    y z\nok = (\n    1\n    != 2\n)\n"
+    project.write("app/good2.ipynb", notebook(more, split))
     passed = project.check("keys")
     assert passed.code == 0, passed.out
     bad = [
@@ -316,6 +319,9 @@ def test_keys_in_notebooks_fail(project: Project) -> None:
         '!ls\nconnect(api_key="abcdef")\n',
         "%env HF_TOKEN=abcdef\n",
         "%%bash\nexport HF_TOKEN=abcdef\n",
+        "%%time\nimport os\nK = os.getenv('HF_TOKEN')\n",
+        "%%capture\nimport os\nK = os.environ['HF_TOKEN']\n",
+        "%env HF_TOKEN abcdef\n",
     ]
     for n, cell in enumerate(bad):
         project.write(f"app/bad{n}.ipynb", notebook("x = 1\n", cell))
@@ -332,6 +338,7 @@ def test_tokenizer_settings_are_not_keys(project: Project) -> None:
     )
     project.write("app/a.json", '{"pad_token": "[PAD]", "mask_token": "[MASK]"}\n')
     project.write("app/a.yaml", "bos_token: <s>\ncls_token: x\nmax_token: 512\n")
+    project.write("app/a.Dockerfile", "ENV MAX_TOKEN 5\n")
     passed = project.check("keys")
     assert passed.code == 0, passed.out
     project.write("app/b.yaml", "pad_token: x\nhf_token: abcdef\n")

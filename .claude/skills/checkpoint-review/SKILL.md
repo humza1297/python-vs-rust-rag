@@ -32,7 +32,7 @@ Three independent subagents review the work, and a fourth judges what they find.
    | Drift: the direction changed | Ask the user and record the answer in `decisions.md` |
 
    Never edit `decisions.md` just to make drift go away.
-7. **Confirm once.** After fixes, rerun all three agents on the new commit. Give them the judged findings and the diff of the fixes, and ask them to check only those. Do the same for a reviewer whose findings were all noted or dropped, because the PR gate needs its PASS. If something important is still open, ask the user. Do not start another round.
+7. **Confirm.** After fixes, rerun all three agents on the new commit. Give them the judged findings and the diff of the fixes, and ask them to check only those. Do the same for a reviewer whose findings were all noted or dropped, because the PR gate needs its PASS. Judge new findings as in step 5, then fix and confirm again until all three pass. If the rounds keep finding new problems instead of finishing, stop and fix the cause.
 8. **Report** in this format:
 
    | Review | Verdict | Fixed | Dropped as not relevant | Still open |

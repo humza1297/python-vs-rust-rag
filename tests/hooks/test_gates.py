@@ -382,6 +382,9 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "git am ../fix.patch",
         "git stash pop",
         "patch -p1 < ../fix.patch",
+        "cd src && git stash pop",
+        "git -C src am ../../fix.patch",
+        "cd src && patch -p2 < ../../fix.patch",
     ):
         assert project.shell(command) == "ask", command
     for command in (
@@ -392,6 +395,7 @@ def test_changing_a_guardrail_by_command_asks_the_user(project: Project) -> None
         "ls .githooks 2>&1",
         "git apply --stat ../fix.patch",
         "git stash list",
+        "git -C ../elsewhere stash pop",
     ):
         assert project.shell(command) == "allow", command
 
