@@ -1,8 +1,2 @@
 # Requirements whose code is not written yet. Their tests are expected to fail.
 # A pull request cannot open until this list is empty.
-M1-R1
-M1-R4
-M1-R5
-M1-R6
-M1-R13
-M1-R14

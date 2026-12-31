@@ -23,6 +23,13 @@ FAKE_KEYS = {
 WEB = "http:" + "//"
 
 
+def with_unlocked_package(settings: str) -> str:
+    """The settings with one more dependency, whatever is listed already."""
+    start = "\ndependencies = ["
+    assert settings.count(start) == 1, "the settings no longer have one list of dependencies"
+    return settings.replace(start, start + '"rich>=13", ')
+
+
 # --- M0-R5: every requirement is proved ------------------------------------------------------
 
 
@@ -570,7 +577,7 @@ def test_versions_must_be_locked(project: Project) -> None:
     result = project.check("lock")
     assert result.code == 0, result.out
     settings = (project.path / "pyproject.toml").read_text(encoding="utf-8")
-    project.write("pyproject.toml", settings.replace('"httpx>=0.27",', '"httpx>=0.27",\n    "rich>=13",'))
+    project.write("pyproject.toml", with_unlocked_package(settings))
     assert project.check("lock").code != 0, "a new package that is not locked"
     project.write("pyproject.toml", settings)
     (project.path / "uv.lock").unlink()
@@ -623,7 +630,7 @@ def test_the_plain_command_and_the_commit_run_every_check(project: Project) -> N
         "addresses": ("app/a.yaml", f"url: {WEB}api.example.com\n"),
         "keys": ("app/b.yaml", "api_key: abcdef\n"),
         "rust": ("crate/src/lib.rs", GOOD_RUST),
-        "lock": ("pyproject.toml", settings.replace('"httpx>=0.27",', '"httpx>=0.27",\n    "rich>=13",')),
+        "lock": ("pyproject.toml", with_unlocked_package(settings)),
     }
     for name, text in bad.values():
         project.write(name, text)
