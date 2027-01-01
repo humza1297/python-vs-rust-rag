@@ -23,6 +23,13 @@ FAKE_KEYS = {
 WEB = "http:" + "//"
 
 
+def with_unlocked_package(settings: str) -> str:
+    """The settings with one more dependency, whatever is listed already."""
+    start = "\ndependencies = ["
+    assert settings.count(start) == 1, "the settings no longer have one list of dependencies"
+    return settings.replace(start, start + '"rich>=13", ')
+
+
 # --- M0-R5: every requirement is proved ------------------------------------------------------
 
 
@@ -370,7 +377,7 @@ def test_keys_in_other_languages_and_settings_fail(project: Project) -> None:
 @pytest.mark.requirement("M0-R9")
 @pytest.mark.requirement("M0-R10")
 def test_keys_and_addresses_are_checked_wherever_new_code_is(project: Project) -> None:
-    folders = ("src", "src/rag_sandbox", "scripts", "tools", "tests", ".claude/hooks")
+    folders = ("src", "src/rag_app", "scripts", "tools", "tests", ".claude/hooks")
     for folder in folders:
         text = f'import os\nK = os.getenv("API_KEY")\nU = "{WEB}api.example.com"\n'
         project.write(f"{folder}/fresh.py", text)
@@ -488,7 +495,7 @@ def test_new_code_is_checked_wherever_it_is(project: Project) -> None:
     for name in (
         "app/main.py",
         "src/new.py",
-        "src/rag_sandbox/new.py",
+        "src/rag_app/new.py",
         ".claude/hooks/new.py",
         "scripts/new.py",
         "tests/test_new.py",
@@ -570,7 +577,7 @@ def test_versions_must_be_locked(project: Project) -> None:
     result = project.check("lock")
     assert result.code == 0, result.out
     settings = (project.path / "pyproject.toml").read_text(encoding="utf-8")
-    project.write("pyproject.toml", settings.replace('"httpx>=0.27",', '"httpx>=0.27",\n    "rich>=13",'))
+    project.write("pyproject.toml", with_unlocked_package(settings))
     assert project.check("lock").code != 0, "a new package that is not locked"
     project.write("pyproject.toml", settings)
     (project.path / "uv.lock").unlink()
@@ -623,7 +630,7 @@ def test_the_plain_command_and_the_commit_run_every_check(project: Project) -> N
         "addresses": ("app/a.yaml", f"url: {WEB}api.example.com\n"),
         "keys": ("app/b.yaml", "api_key: abcdef\n"),
         "rust": ("crate/src/lib.rs", GOOD_RUST),
-        "lock": ("pyproject.toml", settings.replace('"httpx>=0.27",', '"httpx>=0.27",\n    "rich>=13",')),
+        "lock": ("pyproject.toml", with_unlocked_package(settings)),
     }
     for name, text in bad.values():
         project.write(name, text)

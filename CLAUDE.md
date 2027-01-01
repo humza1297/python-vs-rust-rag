@@ -1,14 +1,20 @@
 # Python vs Rust RAG
 
 ## Goal
-Give an honest, public answer to **"Is Rust worth it for a real RAG system?"** "No, just use Python" is a good result. This is a learning project, not a product.
+Give an honest, public answer to **"Is Rust worth it for a real RAG system?"** "No, just use Python" is a good result. This is a learning project, not a product. The system should look and work like one in production, from adding documents to showing the answer, but it is never put online for users.
+
+The second purpose is to show how well this guardrails-first way of working does. What the research found is in [RESEARCH_REPORT.md](RESEARCH_REPORT.md), and what the guardrails and agents caught, missed and cost is in [METHOD_REPORT.md](METHOD_REPORT.md).
 
 | Topic | Agreed |
 |---|---|
-| Versions compared | 1) Pure Python, 2) Python with ready-made fast libraries, 3) Python with custom Rust for the slow parts only |
-| Rust is worth it if | Full answers arrive at least 20% faster, **or** one machine handles at least twice the users, with no drop in accuracy |
+| Versions compared | 1) Pure Python, 2) Python with ready-made fast libraries and a vector database, 3) version 2 with custom Rust for the slow parts only. Versions 2 and 3 use the same database |
+| Rust must beat | Version 2. The comparison with version 1 is reported as well |
+| Verdict on answering | Rust is worth it if full answers take at least 20% less time (10 seconds becomes 8), **or** one machine handles at least twice the users, with no drop in accuracy |
+| Verdict on adding documents | Rust is worth it if a daily update takes at least 20% less time, with no drop in accuracy |
+| Daily updates | 1% to 5% new documents. Above 5%, the test questions are updated and the answers checked again |
+| If the model fails | Try once more, switch to a second local model, then show a clear error |
 | Priorities | Accuracy, then speed, then security |
-| Fair comparison | Same data, settings, models and container for all three |
+| Fair comparison | Same data, settings, container and free, open model for all three. No paid online models |
 | Refusals | Refusing is right if the question is dangerous or the answer is not in the documents. It is wrong if the answer is there. Each case is scored separately |
 
 ## What this project handles
@@ -26,11 +32,14 @@ Every check and review must fit this list. A risk that cannot occur here is not 
 |---|---|---|
 | M0 | Project setup | Repo is public, `main` is protected, all guardrails work |
 | M1 | Clean slate and new research | Old code and report are gone, the new report has checked sources |
-| M2 | Python RAG and scoring, in Docker | Runs in a closed container with correct refusal scoring on a small test set |
-| M3 | Guardrails, public data, real models | SciFact baseline saved, using local models or Google Colab |
+| M2 | Python RAG and scoring, in Docker, with adding documents and a simple web page | Runs in a closed container with correct refusal scoring on a small test set |
+| M3 | Guardrails, public data, real models, daily updates and model failures | SciFact baseline saved, using local models or Google Colab. The system keeps working during an update and when a model fails |
 | M4 | Ready-made fast libraries version | Same tests pass, results compared |
 | M5 | Custom Rust version | Same tests pass, results compared |
-| M6 | Security tests and final answer | The final report says whether Rust passed the mark |
+| M6 | Security tests and final answer | The final report gives both verdicts |
+| M7 | The best pipeline we can build, whether or not Rust won | It beats the best earlier version in accuracy or speed, and is no less secure |
+
+**Update `METHOD_REPORT.md` in every milestone:** each problem, what caught it, what slipped through, and where a hook or agent cost more than it helped. Name the Claude model that did the work.
 
 Each milestone follows the `milestone-start` skill: requirements, the user's acceptance in their own words, tests, test review, code, reviews, pull request.
 
