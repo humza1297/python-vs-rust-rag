@@ -133,7 +133,7 @@ Colab's 200 monthly credits are plenty. At one user's rates from March 2026 ([so
 
 **For clean text, embedding and storing take nearly all the time (our guess).** On a laptop that did not use its graphics chip, embedding 503 pieces took about 4 minutes, and building the search index took under 1 second (measured, [StrucChunk](https://arxiv.org/html/2610.26313)). Splitting is quick even in Python: 25 MB per second (measured, by the author of a [rival library](https://pypi.org/project/konan/)).
 
-**For scans and complex PDFs, reading takes longest.** In one study it took 10.2 of 11.5 seconds on average, including text recognition and an AI service describing pictures (measured, [Kuru and Keskin](https://arxiv.org/html/2608.23176)). Our Rust cannot speed those two up.
+**For scans and complex PDFs, reading takes longest.** In one study it took 10.2 of 11.5 seconds on average, including text recognition and an online AI service that we would not use (measured, [Kuru and Keskin](https://arxiv.org/html/2608.23176)). Our Rust could not speed up those two, and our times would differ.
 
 | Document | What we do |
 |---|---|
@@ -170,7 +170,7 @@ Fluent but wrong answers slip through. The accuracy tests measure them.
 2. **Switch** to the backup model.
 3. **Show a clear error**, with the sources that were found.
 
-If gibberish starts halfway, the page removes the text and says it is retrying. If Ollama itself is down, the error comes straight away.
+If gibberish starts halfway, the page removes the text and says it is retrying.
 
 **LiteLLM or our own switch?** We recommend **our own**. LiteLLM, a popular tool for this, reacts to errors but not to gibberish, requires 23 packages, and had serious security problems in 2026 (see "Technical details").
 
@@ -225,7 +225,7 @@ One question asked alone. Every row is an assumption for M2 to replace. For the 
 - **An update of 1%:** every file is still checked, so Rust's share grows to 4.7% (1.2 of 25 s on the large system, our guess).
 - **If every file had to be read,** because date and size cannot be trusted, checking would take 0.1 ms each instead of 0.01 ms. Rust could then remove up to 30% of a 1% update and 8% of a 5% update (our guess). This is why the verdict is "Unlikely" and not "Very unlikely".
 - **Embedding:** a similar model embedded 119 film reviews per second on a laptop graphics card with 8 GB (measured, [La Perf](https://bogdanminko.github.io/laperf/results.html)).
-- **Storing:** measured one document at a time during searches, on a server with 8 cores ([AIMultiple](https://aimultiple.com/open-source-vector-databases)). Storing many at once should be much faster. Even if it took no time, Rust could save only 4% of a 5% update and 12% of a 1% update (our guess).
+- **Storing:** measured one document at a time during searches, on a server with 8 cores ([AIMultiple](https://aimultiple.com/open-source-vector-databases)). Storing many at once should be much faster. Even if it took no time, Rust could save only 4% of a 5% update and 12% of a 1% update (our guess). Only if every file had to be read as well would it reach the mark: about 20% and 55% (our guess).
 - **Against pure Python:** version 1 has no database to fill, so it may even be faster at adding documents (our guess).
 
 **Twice the users.** The slowest stage sets the limit:
@@ -261,7 +261,7 @@ All four can run on this laptop. The speeds come from servers: searches with 50,
 | Notices gibberish | No, it [reacts to errors only](https://docs.litellm.ai/docs/router/learn/reliability) | Yes |
 | Extra packages | [23 required](https://pypi.org/project/litellm/) | None |
 | Known security problems | [Two versions that stole passwords](https://docs.litellm.ai/blog/security-update-march-2026) in March 2026, and [critical flaws in its server](https://github.com/BerriAI/litellm/security/advisories) in December 2026 | None known, but only we test it |
-| Best for | Many paid and free providers | Two local models |
+| Best for | Many providers | Two local models |
 
 LiteLLM's server also adds 7.5 ms per request (company claim, [LiteLLM](https://docs.litellm.ai/blog/litellm-rust-launch)). Ours should add almost nothing (our guess).
 
