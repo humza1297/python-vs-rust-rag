@@ -46,9 +46,12 @@ TOOLS = {"keyring", "mypy", "pip-audit", "pytest", "pytest-asyncio", "pytest-xdi
 # Packages whose import name differs, and packages that are started as a command.
 IMPORTED_AS = {"pyyaml": "yaml", "faiss-cpu": "faiss"}
 COMMANDS = {"uvicorn"}
-QUESTIONS = ("time", "python", "librar", "measured", "fair", "laptop")
+QUESTIONS = ("time", "python", "librar", "measured", "fair", "laptop", "document", "reach", "model")
 LABELS = ("Measured", "Company claim", "Our guess")
-QUANTITY = r"\d\s*(?:%|x\b|×|ms\b|s\b|seconds?\b|minutes?\b|times\b|users?\b|requests?\b|tokens?\b|queries\b)"
+QUANTITY = (
+    r"\d\s*(?:%|x\b|×|ms\b|s\b|seconds?\b|minutes?\b|times\b|users?\b|requests?\b|tokens?\b|queries\b)"
+    r"|\d[^|]* per second\b"
+)
 CAUGHT_BY = ("Lint and types", "Tests", "Hooks", "GitHub", "Review agents", "Claude", "User")
 
 
@@ -144,8 +147,10 @@ def test_each_question_has_its_own_section() -> None:
 def test_the_main_part_is_short_and_comes_first() -> None:
     main, heading, details = read("RESEARCH_REPORT.md").partition("\n## Technical details")
     assert heading and details.strip(), "technical details come after the main part"
-    assert len(main.split()) <= 1500
-    assert all(f"\n## {number}. " in main for number in range(1, 7)), "the answers belong in the main part"
+    assert len(main.split()) <= 2200
+    assert all(f"\n## {number}. " in main for number in range(1, len(QUESTIONS) + 1)), (
+        "the answers belong in the main part"
+    )
 
 
 @pytest.mark.requirement("M1-R6")
